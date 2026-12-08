@@ -11,8 +11,8 @@ export type Tienda = 'steam' | 'claves'
 
 /**
  * Lo mínimo que tiene que bajar para avisar. En Steam, cualquier bajada: sus
- * precios solo se mueven con las rebajas. En las tiendas de claves el más
- * barato baila unos céntimos cada pocas horas: por debajo de un 5 % no se avisa.
+ * precios solo se mueven con las rebajas. En Instant Gaming el precio baila
+ * unos céntimos cada pocas horas: por debajo de un 5 % no se avisa.
  */
 const MINIMO: Record<Tienda, number> = { steam: 0, claves: 0.05 }
 
@@ -36,7 +36,7 @@ export function textoRebaja(
   moneda = 'EUR'
 ): { titulo: string; cuerpo: string } {
   const porcentaje = Math.round(((antes - ahora) / antes) * 100)
-  const nombre = tienda === 'steam' ? 'STEAM' : 'GG.DEALS'
+  const nombre = tienda === 'steam' ? 'STEAM' : 'INSTANT GAMING'
   return {
     titulo: `REBAJA · ${titulo.toUpperCase()}`,
     cuerpo: `${nombre}: ${dinero(antes, moneda)} → ${dinero(ahora, moneda)} (−${porcentaje} %)`

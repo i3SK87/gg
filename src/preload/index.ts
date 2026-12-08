@@ -3,7 +3,6 @@ import type {
   EntradaApunte,
   EstadoActualizacion,
   EstadoCalendario,
-  EstadoGgDeals,
   EstadoIgdb,
   JuegoApuntado,
   PrecioClaves,
@@ -51,15 +50,10 @@ const api = {
   precios: {
     /** Precio en Steam de cada juego, por id de IGDB. */
     steam: (igdbIds: number[]) => llamar<Record<number, PrecioSteam>>('precios:steam', igdbIds),
-    /** Precio más bajo en tiendas de claves para España, por id de IGDB. */
+    /** Precio en Instant Gaming (claves que se activan en España), por id de IGDB. */
     claves: (igdbIds: number[]) => llamar<Record<number, PrecioClaves>>('precios:claves', igdbIds),
     /** Precios en GOG, Microsoft Store y la eShop de Nintendo, por id de IGDB. */
     tiendas: (igdbIds: number[]) => llamar<Record<number, PrecioTienda[]>>('precios:tiendas', igdbIds)
-  },
-  ggdeals: {
-    estado: () => llamar<EstadoGgDeals>('ggdeals:estado'),
-    conectar: (clave: string) => llamar<EstadoGgDeals>('ggdeals:conectar', clave),
-    desconectar: () => llamar<EstadoGgDeals>('ggdeals:desconectar')
   },
   actualizacion: {
     estado: () => llamar<EstadoActualizacion>('actualizacion:estado'),
@@ -90,7 +84,7 @@ const api = {
   },
   abrirEnlace: (url: string) => llamar<void>('enlace:abrir', url),
   abrirSteam: (steamId: number) => llamar<void>('enlace:steam', steamId),
-  abrirGgDeals: (url: string) => llamar<void>('enlace:ggdeals', url),
+  abrirInstantGaming: (url: string) => llamar<void>('enlace:instant', url),
   abrirTienda: (url: string) => llamar<void>('enlace:tienda', url)
 }
 

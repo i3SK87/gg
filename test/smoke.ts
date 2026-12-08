@@ -4,7 +4,7 @@
  *
  *   npm test
  */
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync as leerArchivo, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { queToca, textoAvisoDrop } from '../src/shared/abandono'
@@ -25,8 +25,8 @@ import { cambiosPendientes, eventosDeseados, idDeEvento } from '../src/shared/ca
 import { consultaBusqueda, consultaContiene, consultaPorId, juntarResultados, consultaSteam, interpretar, salidaDe, steamIdDe } from '../src/shared/igdb'
 import { DatabaseSync } from 'node:sqlite'
 import { PreciosSteam, leerPrecio } from '../src/main/steam'
-import { PreciosClaves, leerPrecioClaves, urlEspana } from '../src/main/ggdeals'
-import { guardarClaveGgDeals, leerClaveGgDeals } from '../src/main/credenciales'
+import { PreciosInstant } from '../src/main/instantGaming'
+import { candidatos, esUrlIg, leerFicha, leerMapa, mapasDeProductos, slugsDeTitulo } from '../src/shared/instantGaming'
 import type { DatosJuego, JuegoApuntado } from '../src/shared/tipos'
 import { Estanteria } from '../src/main/estanteria'
 import { ClienteIgdb } from '../src/main/igdbRed'
@@ -255,7 +255,7 @@ async function principal(): Promise<void> {
         { uid: '504230', external_game_source: 1 }
       ]
     }),
-    { titulo: 'Celeste', gog: [{ id: '1207664643', url: 'https://www.gog.com/es/game/celeste' }], microsoft: ['BWMQL2RPWBHB'], nintendo: 'switch' },
+    { titulo: 'Celeste', pc: true, gog: [{ id: '1207664643', url: 'https://www.gog.com/es/game/celeste' }], microsoft: ['BWMQL2RPWBHB'], nintendo: 'switch' },
     'dónde se vende, según IGDB'
   )
   igual(dondeSeVende({ id: 2, name: 'X', platforms: [130, 508] }).nintendo, 'switch2', 'Switch 2 manda sobre Switch')
@@ -296,16 +296,16 @@ async function principal(): Promise<void> {
   igual(
     masBarato(
       { tipo: 'precio', steamId: 1, moneda: 'EUR', final: 2499, inicial: 2499, descuento: 0 },
-      { tipo: 'precio', actual: 1800, moneda: 'EUR', url: 'u' },
+      { tipo: 'precio', final: 1800, inicial: 3000, moneda: 'EUR', url: 'u' },
       [{ tienda: 'gog', final: 1249, inicial: 2499, moneda: 'EUR', url: 'u' }]
     ),
     { rotulo: 'GOG', final: 1249, inicial: 2499, moneda: 'EUR' },
     'la más barata de todas'
   )
   igual(
-    [masBarato(undefined, { tipo: 'precio', actual: 900, moneda: 'EUR', url: 'u' }, []), masBarato({ tipo: 'no-esta' }, undefined, [])],
-    [{ rotulo: 'GG.DEALS', final: 900, inicial: 900, moneda: 'EUR' }, null],
-    'la más barata: claves, o ninguna'
+    [masBarato(undefined, { tipo: 'precio', final: 900, inicial: 1500, moneda: 'EUR', url: 'u' }, []), masBarato({ tipo: 'no-esta' }, { tipo: 'agotado', url: 'u' }, [])],
+    [{ rotulo: 'INSTANT GAMING', final: 900, inicial: 1500, moneda: 'EUR' }, null],
+    'la más barata: Instant Gaming (con su precio de antes), o ninguna; agotado no cuenta'
   )
   igual(
     [enlaceDeTienda('https://www.gog.com/es/game/celeste'), enlaceDeTienda('https://apps.microsoft.com/detail/9p8dl6w0jbb8?hl=es-ES&gl=ES'), enlaceDeTienda('https://www.nintendo.com/es-es/Juegos/Hades-1821819.html'), enlaceDeTienda('https://malo.com/es-es/x'), enlaceDeTienda('https://www.gog.com.malo.com/es/game/x')],
@@ -326,8 +326,8 @@ async function principal(): Promise<void> {
     let ahora = 0
     const t = new PreciosTiendas(pedir, () => ahora)
     const donde = new Map([
-      [10, { titulo: 'MindsEye', gog: [{ id: '1922826619', url: 'https://www.gog.com/es/game/mindseye' }], microsoft: [], nintendo: null }],
-      [11, { titulo: 'Hades', gog: [], microsoft: [], nintendo: 'switch' as const }]
+      [10, { titulo: 'MindsEye', pc: true, gog: [{ id: '1922826619', url: 'https://www.gog.com/es/game/mindseye' }], microsoft: [], nintendo: null }],
+      [11, { titulo: 'Hades', pc: false, gog: [], microsoft: [], nintendo: 'switch' as const }]
     ])
     const r = await t.de(donde)
     igual(
@@ -468,40 +468,108 @@ async function principal(): Promise<void> {
     await falla(() => new PreciosSteam(fetchFalso([caida()]).pedir).de([1]), 'SIN CONEXIÓN CON STEAM', 'Steam sin internet')
   }
 
-  // ── Tiendas de claves (GG.deals) ───────────────────────
-  igual(
-    [urlEspana('https://gg.deals/game/hades/'), urlEspana('https://gg.deals/es/game/hades/'), urlEspana('https://gg.deals/pack/x/')],
-    ['https://gg.deals/es/game/hades/', 'https://gg.deals/es/game/hades/', 'https://gg.deals/es/pack/x/'],
-    'enlace de GG.deals en su versión de España'
-  )
-  igual(
-    leerPrecioClaves({ url: 'https://gg.deals/game/hades/', prices: { currentKeyshops: '8.62', currency: 'EUR' } }),
-    { tipo: 'precio', actual: 862, moneda: 'EUR', url: 'https://gg.deals/es/game/hades/' },
-    'precio de claves'
-  )
-  igual(
-    leerPrecioClaves({ url: 'https://gg.deals/game/x/', prices: { currentKeyshops: null, currency: 'EUR' } }),
-    { tipo: 'sin-ofertas', url: 'https://gg.deals/es/game/x/' },
-    'sin ofertas de claves'
-  )
-  igual([leerPrecioClaves(null), leerPrecioClaves({ url: 'https://malo.com/' })], [{ tipo: 'no-esta' }, { tipo: 'no-esta' }], 'GG.deals no lo tiene')
+  // ── Instant Gaming ─────────────────────────────────────
   {
-    const { pedir, llamadas } = fetchFalso([
-      json({ success: true, data: { '1145360': { url: 'https://gg.deals/game/hades/', prices: { currentKeyshops: '8.62', currency: 'EUR' } }, '7': null } })
-    ])
-    const p = new PreciosClaves(() => 'K', pedir)
-    const r = await p.de([1145360, 7])
-    igual([r.get(1145360)?.tipo, r.get(7)?.tipo], ['precio', 'no-esta'], 'precios de claves de dos juegos')
-    cierto(llamadas[0].url.includes('region=es') && llamadas[0].url.includes('key=K') && llamadas[0].url.includes('ids=1145360%2C7'), 'consulta con la región de España')
-    await p.de([1145360])
-    igual(llamadas.length, 1, 'claves: dentro de la hora no se vuelve a preguntar')
-    await falla(() => new PreciosClaves(() => null, fetchFalso([]).pedir).de([1]), 'FALTA CONECTAR GG.DEALS', 'sin clave de GG.deals')
-    await falla(() => new PreciosClaves(() => 'K', fetchFalso([json({}, 401)]).pedir).de([1]), 'NO ACEPTA ESA CLAVE', 'clave de GG.deals mala')
-    await falla(
-      () => new PreciosClaves(() => 'K', fetchFalso([json({ success: false, data: { status: 429 } }, 429)]).pedir).de([1]),
-      'DEMASIADAS',
-      'límite de GG.deals'
+    const loc = (id: number, slug: string): string => `<url><loc>https://www.instant-gaming.com/es/${id}-comprar-${slug}/</loc><lastmod>2026-10-29</lastmod></url>`
+    const mapa = [
+      loc(5972, 'hades-pc-mac-juego-steam'),
+      loc(13290, 'hades-ii-pc-steam'),
+      loc(19052, 'hades-ii-switch-2-nintendo-eshop'),
+      loc(13300, 'hades-ii-switch-nintendo-eshop'),
+      loc(13291, 'hades-ii-deluxe-edition-pc-steam'),
+      loc(22881, 'hades-2-pc-steam-latin-america'),
+      loc(1465, 's-t-a-l-k-e-r-shadow-of-chernobyl-pc-juego-steam'),
+      loc(9187, 'assassin-s-creed-mirage-pc-juego-ubisoft-connect-europe'),
+      loc(4860, 'zelda-switch-juego-nintendo-eshop-europe'),
+      loc(7913, 'onimusha-pc-steam'),
+      loc(22880, 'onimusha-pc-steam'),
+      loc(23691, 'onimusha-pc-xbox-series-x-s-microsoft-store')
+    ].join('')
+    const productos = leerMapa(`<urlset>${mapa}</urlset>`)
+    igual(productos.length, 12, 'mapa de Instant Gaming leído')
+    igual(
+      mapasDeProductos('<loc>https://www.instant-gaming.com/sitemap_ig_products_es.xml</loc><loc>https://www.instant-gaming.com/sitemap_ig_products_es_2.xml</loc><loc>https://www.instant-gaming.com/sitemap_ig_products_fr.xml</loc>'),
+      ['https://www.instant-gaming.com/sitemap_ig_products_es.xml', 'https://www.instant-gaming.com/sitemap_ig_products_es_2.xml'],
+      'del índice, solo los productos en español'
     )
+    igual(
+      [slugsDeTitulo('S.T.A.L.K.E.R.: Shadow of Chernobyl'), slugsDeTitulo("Assassin's Creed Mirage"), slugsDeTitulo('Pokémon Leyendas: Z-A')],
+      [['s-t-a-l-k-e-r-shadow-of-chernobyl'], ['assassin-s-creed-mirage', 'assassins-creed-mirage'], ['pokemon-leyendas-z-a']],
+      'títulos como los escribe Instant Gaming'
+    )
+    const ids = (t: string, c: 'pc' | 'switch2') => candidatos(productos, t, c).map((p) => p.id)
+    igual(ids('Hades', 'pc'), [5972], 'Hades no es Hades II ni «hades-2»')
+    igual(ids('Hades II', 'pc'), [13290], 'en PC, sin ediciones ni claves de Latinoamérica')
+    igual(ids('Hades II', 'switch2'), [19052], 'en Switch 2, la de Switch 2 si la hay')
+    igual(ids('Zelda', 'switch2'), [4860], 'si no, la de Switch')
+    igual([ids('S.T.A.L.K.E.R.: Shadow of Chernobyl', 'pc'), ids("Assassin's Creed Mirage", 'pc')], [[1465], [9187]], 'títulos con puntos y apóstrofos')
+    igual(ids('Onimusha', 'pc'), [7913, 22880, 23691], 'Steam primero, la ficha más antigua antes; luego las demás tiendas')
+    igual(ids('Onimusha', 'switch2'), [], 'sin versión de Switch, nada')
+    const ficha = (o: { precio: string; hay: boolean; retail?: string; regiones?: string[] }): string =>
+      `<div itemprop="offers"><meta itemprop="availability" content="http://schema.org/${o.hay ? 'InStock' : 'OutOfStock'}" />` +
+      `<meta itemprop="price" content="${o.precio}" data-price-eur="${o.precio}" />` +
+      (o.regiones ?? []).map((r) => `<meta itemprop="eligibleRegion" content="${r}" />`).join('') +
+      (o.retail ? `<div class="retail"> ${o.retail}&nbsp;€ </div><div class="discounted"> -41% </div>` : '') +
+      `<div class="total">${o.precio}&nbsp;€</div></div><div class="retail"> 99&nbsp;€ </div>`
+    igual(leerFicha(ficha({ precio: '40.99', hay: true, retail: '70', regiones: ['AD', 'ES'] })), { final: 4099, inicial: 7000, hay: true, enEspana: true }, 'ficha: precio, el de antes y España')
+    igual(leerFicha(ficha({ precio: '35.99', hay: true, retail: '59,99', regiones: ['AR', 'MX'] })), { final: 3599, inicial: 5999, hay: true, enEspana: false }, 'ficha que no se activa en España')
+    igual(leerFicha(ficha({ precio: '0.00', hay: false })), { final: null, inicial: null, hay: false, enEspana: true }, 'ficha agotada y sin precio')
+    igual(leerFicha('<html>nada</html>'), null, 'página que no es una ficha')
+    igual(
+      [esUrlIg('https://www.instant-gaming.com/es/13290-comprar-hades-ii-pc-steam/'), esUrlIg('https://www.instant-gaming.com.malo.com/es/1-comprar-x/'), esUrlIg('https://www.instant-gaming.com/fr/1-acheter-x/')],
+      [true, false, false],
+      'solo se abren fichas de Instant Gaming en España'
+    )
+
+    // Con red fingida: el mapa se baja una vez y se guarda; de cada juego, la ficha más barata que vale.
+    const paginas: Record<string, string> = {
+      'https://www.instant-gaming.com/sitemap_ig.xml': '<loc>https://www.instant-gaming.com/sitemap_ig_products_es.xml</loc>',
+      'https://www.instant-gaming.com/sitemap_ig_products_es.xml': `<urlset>${mapa}${Array.from({ length: 1000 }, (_, i) => loc(90000 + i, `relleno-${i}-pc-steam`)).join('')}</urlset>`,
+      'https://www.instant-gaming.com/es/7913-comprar-onimusha-pc-steam/': ficha({ precio: '40.99', hay: true, retail: '70', regiones: ['ES'] }),
+      'https://www.instant-gaming.com/es/22880-comprar-onimusha-pc-steam/': ficha({ precio: '30.00', hay: true, retail: '70', regiones: ['US'] }),
+      'https://www.instant-gaming.com/es/23691-comprar-onimusha-pc-xbox-series-x-s-microsoft-store/': ficha({ precio: '38.50', hay: true, retail: '70', regiones: ['ES'] }),
+      'https://www.instant-gaming.com/es/13290-comprar-hades-ii-pc-steam/': ficha({ precio: '16.20', hay: false, regiones: ['ES'] })
+    }
+    const pedidas: string[] = []
+    let caido = false
+    const pedir = (async (url: string | URL | Request) => {
+      pedidas.push(String(url))
+      if (caido) throw new TypeError('fetch failed')
+      const p = paginas[String(url)]
+      return new Response(p ?? 'no', { status: p ? 200 : 404 })
+    }) as typeof fetch
+    const ruta = join(mkdtempSync(join(tmpdir(), 'gg-ig-')), 'instant-gaming.json')
+    let ahora = 1_000_000
+    const ig = new PreciosInstant(ruta, pedir, () => ahora)
+    const r = await ig.de(new Map([
+      [1, { titulo: 'Onimusha', consola: 'pc' as const }],
+      [2, { titulo: 'Hades II', consola: 'pc' as const }],
+      [3, { titulo: 'No existe', consola: 'pc' as const }],
+      [4, { titulo: 'Onimusha', consola: null }]
+    ]))
+    igual(
+      r,
+      {
+        1: { tipo: 'precio', final: 3850, inicial: 7000, moneda: 'EUR', url: 'https://www.instant-gaming.com/es/23691-comprar-onimusha-pc-xbox-series-x-s-microsoft-store/' },
+        2: { tipo: 'agotado', url: 'https://www.instant-gaming.com/es/13290-comprar-hades-ii-pc-steam/' },
+        3: { tipo: 'no-esta' },
+        4: { tipo: 'no-esta' }
+      },
+      'Instant Gaming: la más barata que se activa en España; agotado; no está; ni PC ni Switch 2'
+    )
+    igual((JSON.parse(leerArchivo(ruta, 'utf8')) as { productos: unknown[] }).productos.length, 1012, 'el mapa se guarda en disco')
+    const antes = pedidas.length
+    await ig.de(new Map([[1, { titulo: 'Onimusha', consola: 'pc' as const }]]))
+    igual(pedidas.length, antes, 'dentro de la hora no se vuelve a preguntar')
+    // Otro arranque, con el mapa guardado: no se vuelve a bajar.
+    caido = true
+    const ig2 = new PreciosInstant(ruta, pedir, () => ahora)
+    await falla(() => ig2.de(new Map([[1, { titulo: 'Onimusha', consola: 'pc' as const }]])), 'NO CONTESTA', 'sin red, lo dice')
+    igual(pedidas.filter((u) => u.includes('sitemap')).length, 2, 'el mapa guardado sirve en el siguiente arranque')
+    caido = false
+    ahora += 8 * 24 * 60 * 60 * 1000
+    await new PreciosInstant(ruta, pedir, () => ahora).de(new Map([[1, { titulo: 'Onimusha', consola: 'pc' as const }]]))
+    igual(pedidas.filter((u) => u.includes('sitemap')).length, 4, 'a la semana, el mapa se baja otra vez')
   }
 
   igual(
@@ -723,11 +791,6 @@ async function principal(): Promise<void> {
   igual(leerCredenciales(e, cifrador), null, 'un secreto que no se descifra cuenta como que no hay')
   guardarCredenciales(e, cifrador, null)
   igual([e.ajuste('igdb.clientId'), e.ajuste('igdb.secreto')], [null, null], 'desconectar borra las dos')
-  guardarClaveGgDeals(e, cifrador, 'clave-gg')
-  igual(leerClaveGgDeals(e, cifrador), 'clave-gg', 'clave de GG.deals guardada y leída')
-  cierto(!String(e.ajuste('ggdeals.clave')).includes('clave-gg'), 'la clave de GG.deals no se guarda en claro')
-  guardarClaveGgDeals(e, cifrador, null)
-  igual(leerClaveGgDeals(e, cifrador), null, 'clave de GG.deals borrada')
   e.cerrar()
 
   // ── Cliente de IGDB con red fingida ────────────────────

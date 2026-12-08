@@ -6,14 +6,13 @@ import { descargarActualizacion, estadoActualizacion, instalarActualizacion } fr
 import { ClienteIgdb, ErrorIgdb } from './igdbRed'
 import {
   clientIdGuardado,
-  guardarClaveGgDeals,
   guardarCredenciales,
-  leerClaveGgDeals,
   leerCredenciales,
   type Cifrador
 } from './credenciales'
 import { ErrorSteam, PreciosSteam } from './steam'
-import { ErrorGgDeals, PreciosClaves } from './ggdeals'
+import { ErrorInstant, PreciosInstant, type JuegoParaIg } from './instantGaming'
+import { esUrlIg } from '@shared/instantGaming'
 import { iniciarRebajas } from './rebajas'
 import { estadoValido, noHaSalido } from '@shared/juegos'
 import {
@@ -24,7 +23,7 @@ import {
   estadoCalendario,
   pedirSincronizacion
 } from './calendario'
-import type { DatosJuego, EntradaApunte, EstadoGgDeals, EstadoIgdb, PrecioClaves, PrecioSteam, PrecioTienda, Resultado, Salida } from '@shared/tipos'
+import type { DatosJuego, EntradaApunte, EstadoIgdb, PrecioClaves, PrecioSteam, PrecioTienda, Resultado, Salida } from '@shared/tipos'
 
 interface Sobre<T> {
   ok: boolean
@@ -39,7 +38,7 @@ function atender<A extends unknown[], T>(canal: string, fn: (...args: A) => T | 
       return { ok: true, data: await fn(...(args as A)) }
     } catch (e) {
       const mensaje = e instanceof ErrorIgdb || e instanceof Error ? e.message : String(e)
-      if (!(e instanceof ErrorIgdb || e instanceof ErrorSteam || e instanceof ErrorGgDeals)) {
+      if (!(e instanceof ErrorIgdb || e instanceof ErrorSteam || e instanceof ErrorInstant)) {
         console.error(`[${canal}]`, e)
       }
       return { ok: false, error: mensaje }
@@ -50,8 +49,7 @@ function atender<A extends unknown[], T>(canal: string, fn: (...args: A) => T | 
 /** Solo se abren fuera las páginas que la propia app enlaza. */
 const ENLACES_PERMITIDOS = new Set([
   'https://dev.twitch.tv/console/apps',
-  'https://api-docs.igdb.com/#account-creation',
-  'https://gg.deals/settings/'
+  'https://api-docs.igdb.com/#account-creation'
 ])
 
 function texto(x: unknown, maximo: number): string {
@@ -84,11 +82,17 @@ function datosDe(x: unknown): DatosJuego {
   }
 }
 
-export function registrarIpc(estanteria: Estanteria, cifrador: Cifrador, mostrarVentana: () => void): ClienteIgdb {
+export function registrarIpc(
+  estanteria: Estanteria,
+  cifrador: Cifrador,
+  mostrarVentana: () => void,
+  /** Donde se guarda el mapa de productos de Instant Gaming. */
+  rutaMapaIg: string
+): ClienteIgdb {
   const igdb = new ClienteIgdb(() => leerCredenciales(estanteria, cifrador))
   const steam = new PreciosSteam()
   const steamEnMemoria = new Map<number, number | null>()
-  const claves = new PreciosClaves(() => leerClaveGgDeals(estanteria, cifrador))
+  const claves = new PreciosInstant(rutaMapaIg)
 
   const estado = (): EstadoIgdb => ({
     configurado: leerCredenciales(estanteria, cifrador) !== null,
@@ -205,43 +209,27 @@ export function registrarIpc(estanteria: Estanteria, cifrador: Cifrador, mostrar
   }
   atender('precios:steam', preciosSteam)
 
-  // Tiendas de claves, vía GG.deals: también van por número de Steam.
-  const preciosClaves = async (ids: number[]): Promise<Record<number, PrecioClaves>> => {
-    const pares = await numerosSteam(ids)
-    const precios = await claves.de(conNumero(pares))
-    const fuera: Record<number, PrecioClaves> = {}
-    for (const [id, s] of pares) fuera[id] = s === null ? { tipo: 'no-esta' } : (precios.get(s) ?? { tipo: 'no-esta' })
-    return fuera
-  }
-  atender('precios:claves', preciosClaves)
-
-  // GOG, Microsoft Store y la eShop de Nintendo, según dónde diga IGDB que se vende.
-  const tiendas = new PreciosTiendas()
+  // Dónde se vende cada juego según IGDB: para las tiendas oficiales y para Instant Gaming.
   const dondeEnMemoria = new Map<number, DondeSeVende>()
-  atender('precios:tiendas', async (ids: number[]): Promise<Record<number, PrecioTienda[]>> => {
+  const dondes = async (ids: unknown): Promise<Map<number, DondeSeVende>> => {
     const limpios = [...new Set((Array.isArray(ids) ? ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 500)
     const faltan = limpios.filter((id) => !dondeEnMemoria.has(id))
     if (faltan.length) for (const [id, d] of await igdb.tiendas(faltan)) dondeEnMemoria.set(id, d)
-    const conocidos = new Map(limpios.flatMap((id) => (dondeEnMemoria.has(id) ? [[id, dondeEnMemoria.get(id)!] as const] : [])))
-    return tiendas.de(conocidos)
-  })
-  iniciarRebajas(estanteria, { steam: preciosSteam, claves: preciosClaves }, mostrarVentana)
+    return new Map(limpios.flatMap((id) => (dondeEnMemoria.has(id) ? [[id, dondeEnMemoria.get(id)!] as const] : [])))
+  }
 
-  const estadoGgDeals = (): EstadoGgDeals => ({ configurado: leerClaveGgDeals(estanteria, cifrador) !== null })
-  atender('ggdeals:estado', estadoGgDeals)
-  atender('ggdeals:conectar', async (clave: string) => {
-    const limpia = texto(clave, 200).trim()
-    if (!limpia) throw new Error('FALTA LA CLAVE.')
-    await claves.probar(limpia)
-    guardarClaveGgDeals(estanteria, cifrador, limpia)
-    claves.olvidar()
-    return estadoGgDeals()
-  })
-  atender('ggdeals:desconectar', () => {
-    guardarClaveGgDeals(estanteria, cifrador, null)
-    claves.olvidar()
-    return estadoGgDeals()
-  })
+  // Instant Gaming: en PC si sale en PC; si no, en Switch 2 (que también juega a lo de Switch).
+  const preciosClaves = async (ids: number[]): Promise<Record<number, PrecioClaves>> => {
+    const juegos = new Map<number, JuegoParaIg>()
+    for (const [id, d] of await dondes(ids)) juegos.set(id, { titulo: d.titulo, consola: d.pc ? 'pc' : d.nintendo ? 'switch2' : null })
+    return claves.de(juegos)
+  }
+  atender('precios:claves', preciosClaves)
+
+  // GOG, Microsoft Store y la eShop de Nintendo.
+  const tiendas = new PreciosTiendas()
+  atender('precios:tiendas', async (ids: number[]): Promise<Record<number, PrecioTienda[]>> => tiendas.de(await dondes(ids)))
+  iniciarRebajas(estanteria, { steam: preciosSteam, claves: preciosClaves }, mostrarVentana)
 
   atender('actualizacion:estado', () => estadoActualizacion())
   atender('actualizacion:descargar', () => descargarActualizacion())
@@ -261,9 +249,9 @@ export function registrarIpc(estanteria: Estanteria, cifrador: Cifrador, mostrar
     if (!enlaceDeTienda(u)) throw new Error('ENLACE NO PERMITIDO.')
     await shell.openExternal(u)
   })
-  atender('enlace:ggdeals', async (url: string) => {
+  atender('enlace:instant', async (url: string) => {
     const u = texto(url, 300)
-    if (!/^https:\/\/gg\.deals\/[a-z0-9/_-]+$/i.test(u)) throw new Error('ENLACE NO PERMITIDO.')
+    if (!esUrlIg(u)) throw new Error('ENLACE NO PERMITIDO.')
     await shell.openExternal(u)
   })
   return igdb

@@ -1,5 +1,5 @@
 import { iniciarAbandono } from './abandono'
-import { app, BrowserWindow, protocol, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, Menu, Tray, protocol, safeStorage, shell } from 'electron'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { Estanteria } from './estanteria'
@@ -14,6 +14,13 @@ const rutaIcono = join(__dirname, '../../resources/icon.ico')
 
 let ventana: BrowserWindow | null = null
 let estanteria: Estanteria | null = null
+let bandeja: Tray | null = null
+/** Solo se cierra de verdad al salir desde la bandeja, al actualizar o al apagar Windows. */
+let saliendo = false
+
+/** Arranca con Windows, escondida en la bandeja; abierta a mano, se ve. */
+const EN_BANDEJA = '--bandeja'
+const arrancaEscondida = process.argv.includes(EN_BANDEJA)
 
 // Las portadas se sirven por un esquema propio: tiene que existir antes de `ready`.
 protocol.registerSchemesAsPrivileged([
@@ -31,7 +38,10 @@ const cifrador: Cifrador = {
   }
 }
 
-function crearVentana(): void {
+let mostrarAlCargar = true
+
+function crearVentana(mostrar = true): void {
+  mostrarAlCargar = mostrar
   ventana = new BrowserWindow({
     width: 1280,
     height: 860,
@@ -51,7 +61,18 @@ function crearVentana(): void {
     }
   })
 
-  ventana.on('ready-to-show', () => ventana?.show())
+  ventana.on('ready-to-show', () => {
+    if (mostrarAlCargar) ventana?.show()
+  })
+  // La X la esconde en la bandeja: GG sigue mirando rebajas y drops.
+  ventana.on('close', (e) => {
+    if (saliendo) return
+    e.preventDefault()
+    ventana?.hide()
+  })
+  ventana.on('session-end', () => {
+    saliendo = true
+  })
   ventana.on('closed', () => {
     ventana = null
   })
@@ -71,11 +92,8 @@ function crearVentana(): void {
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.on('second-instance', () => {
-    if (!ventana) return
-    if (ventana.isMinimized()) ventana.restore()
-    ventana.focus()
-  })
+  // Abrir GG otra vez (desde Inicio, por ejemplo) saca la que ya está en la bandeja.
+  app.on('second-instance', () => mostrar())
 
   app.whenReady().then(() => {
     app.setAppUserModelId('com.gg.desktop')
@@ -94,14 +112,13 @@ if (!app.requestSingleInstanceLock()) {
       })
     })
 
-    const mostrarVentana = (): void => {
-      if (!ventana) return crearVentana()
-      if (ventana.isMinimized()) ventana.restore()
-      ventana.show()
-      ventana.focus()
-    }
-    registrarIpc(estanteria, cifrador, mostrarVentana)
-    crearVentana()
+    const mostrarVentana = mostrar
+    // Con Windows, escondida; si se instala o se abre a mano, se ve.
+    if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, args: [EN_BANDEJA] })
+    crearBandeja()
+    registrarIpc(estanteria, cifrador, mostrarVentana, join(datos, 'instant-gaming.json'))
+    // Escondida, la ventana no se crea hasta que se abre: no gasta memoria en la bandeja.
+    if (!arrancaEscondida) crearVentana()
     iniciarActualizaciones((e) => ventana?.webContents.send('actualizacion:cambio', e))
     iniciarCalendario(datos, estanteria, (e) => ventana?.webContents.send('calendario:cambio', e))
     iniciarAbandono(estanteria, mostrarVentana, () => ventana?.webContents.send('juegos:cambio'))
@@ -116,9 +133,37 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.on('before-quit', () => {
+    saliendo = true
     estanteria?.cerrar()
     estanteria = null
   })
+}
+
+/** Saca la ventana: la crea si aún no existe (arrancó en la bandeja). */
+function mostrar(): void {
+  if (!ventana) return crearVentana()
+  if (ventana.isMinimized()) ventana.restore()
+  ventana.show()
+  ventana.focus()
+}
+
+function crearBandeja(): void {
+  bandeja = new Tray(rutaIcono)
+  bandeja.setToolTip('GG')
+  bandeja.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Abrir GG', click: mostrar },
+      { type: 'separator' },
+      {
+        label: 'Salir',
+        click: () => {
+          saliendo = true
+          app.quit()
+        }
+      }
+    ])
+  )
+  bandeja.on('click', mostrar)
 }
 
 // Por si algo intentara abrir una ventana nueva fuera de la principal.

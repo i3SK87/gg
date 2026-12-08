@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ESTADOS, admiteComentario, NOTA_MAX, noHaSalido, notaPedida, notaPermitida, textoSalida } from '@shared/juegos'
-import type { Apunte, Estado, EstadoGgDeals, PrecioClaves, PrecioSteam, PrecioTienda } from '@shared/tipos'
+import type { Apunte, Estado, PrecioClaves, PrecioSteam, PrecioTienda } from '@shared/tipos'
 import { NOMBRE_TIENDA } from '@shared/tiendas'
 import type { FichaAbierta } from '../App'
 import { Portada } from '../piezas/Portada'
@@ -43,7 +43,7 @@ function usePreciosTiendas(igdbId: number, activo: boolean): { tiendas: PrecioTi
   return { tiendas, error }
 }
 
-/** El precio en tiendas de claves, si GG.deals está conectado. */
+/** El precio en Instant Gaming. */
 function usePrecioClaves(igdbId: number, activo: boolean): { precio: PrecioClaves | undefined; error: string | null } {
   const [precio, setPrecio] = useState<PrecioClaves | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
@@ -64,17 +64,13 @@ function usePrecioClaves(igdbId: number, activo: boolean): { precio: PrecioClave
 
 export function Ficha({
   ficha,
-  ggdeals,
   pausada = false,
   onCerrar,
-  onInicio,
-  onConectarGgDeals
+  onInicio
 }: {
   ficha: FichaAbierta
-  ggdeals: EstadoGgDeals | null
   /** Tapada por otra pantalla: no atiende a Escape. */
   pausada?: boolean
-  onConectarGgDeals: () => void
   /** Con `cambio` si se guardó o se quitó algo; `apunte` null si se quitó. */
   onCerrar: (cambio?: { igdbId: number; apunte: Apunte | null }) => void
   onInicio: () => void
@@ -97,7 +93,7 @@ export function Ficha({
   const valida = notaPermitida(estado, notaFinal)
   const { precio, error: errorPrecio } = usePrecioSteam(datos.igdbId, estado === 'wishlist')
   const { tiendas, error: errorTiendas } = usePreciosTiendas(datos.igdbId, estado === 'wishlist')
-  const { precio: claves, error: errorClaves } = usePrecioClaves(datos.igdbId, estado === 'wishlist' && !!ggdeals?.configurado)
+  const { precio: claves, error: errorClaves } = usePrecioClaves(datos.igdbId, estado === 'wishlist')
 
   useEffect(() => {
     if (pausada) return
@@ -248,23 +244,12 @@ export function Ficha({
                   </div>
                 ))}
                 <div className="linea">
-                  <span className="rotulo-tienda">GG.DEALS</span>
-                  {ggdeals?.configurado ? (
-                    <>
-                      <ClavesLargo precio={claves} error={errorClaves} />
-                      {claves && claves.tipo !== 'no-esta' && (
-                        <button type="button" className="boton aparte" onClick={() => abrir(() => window.gg.abrirGgDeals(claves.url))}>
-                          VER EN GG.DEALS
-                        </button>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <span className="precio-nota">SIN CONECTAR</span>
-                      <button type="button" className="boton aparte" onClick={onConectarGgDeals}>
-                        CONECTAR GG.DEALS
-                      </button>
-                    </>
+                  <span className="rotulo-tienda">INSTANT GAMING</span>
+                  <ClavesLargo precio={claves} error={errorClaves} />
+                  {claves && claves.tipo !== 'no-esta' && (
+                    <button type="button" className="boton aparte" onClick={() => abrir(() => window.gg.abrirInstantGaming(claves.url))}>
+                      VER EN INSTANT GAMING
+                    </button>
                   )}
                 </div>
               </div>

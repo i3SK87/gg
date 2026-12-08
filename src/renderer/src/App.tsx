@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import type {
   Apunte,
   DatosJuego,
-  EstadoGgDeals,
   EstadoIgdb,
   Filtro,
   FiltroAnio,
@@ -17,7 +16,6 @@ import { Estanteria } from './vistas/Estanteria'
 import { Buscar, type EstadoBusqueda } from './vistas/Buscar'
 import { Ficha } from './vistas/Ficha'
 import { Conectar } from './vistas/Conectar'
-import { ConectarGgDeals } from './vistas/ConectarGgDeals'
 
 /** Una ficha abierta: el juego, si ya estaba apuntado, y a dónde se vuelve. */
 export interface FichaAbierta {
@@ -51,9 +49,6 @@ export function App(): React.JSX.Element {
   const [precios, setPrecios] = useState<Record<number, PrecioSteam>>({})
   const [claves, setClaves] = useState<Record<number, PrecioClaves>>({})
   const [tiendas, setTiendas] = useState<Record<number, PrecioTienda[]>>({})
-  const [ggdeals, setGgdeals] = useState<EstadoGgDeals | null>(null)
-  /** Las pantallas de conectar se abren encima de la ficha, que sigue montada debajo. */
-  const [conectando, setConectando] = useState<null | 'ggdeals'>(null)
   const [igdb, setIgdb] = useState<EstadoIgdb | null>(null)
   const [busqueda, setBusqueda] = useState<EstadoBusqueda>(BUSQUEDA_VACIA)
   const [fallo, setFallo] = useState<string | null>(null)
@@ -74,7 +69,6 @@ export function App(): React.JSX.Element {
       () => {}
     )
     window.gg.igdb.estado().then(setIgdb, (e: Error) => setFallo(e.message))
-    window.gg.ggdeals.estado().then(setGgdeals, () => setGgdeals({ configurado: false }))
   }, [recargar])
 
   // Lo que pasa solo a DROP tras un mes EN PROCESO.
@@ -95,9 +89,8 @@ export function App(): React.JSX.Element {
     }
   }, [juegos, precios])
 
-  // Lo mismo en tiendas de claves, si GG.deals está conectado.
+  // Lo mismo en Instant Gaming.
   useEffect(() => {
-    if (!ggdeals?.configurado) return
     const ids = (juegos ?? []).filter((j) => j.estado === 'wishlist' && !claves[j.igdbId]).map((j) => j.igdbId)
     if (!ids.length) return
     let vivo = true
@@ -108,7 +101,7 @@ export function App(): React.JSX.Element {
     return () => {
       vivo = false
     }
-  }, [juegos, claves, ggdeals])
+  }, [juegos, claves])
 
   // Y en GOG, Microsoft Store y la eShop de Nintendo.
   useEffect(() => {
@@ -194,25 +187,11 @@ export function App(): React.JSX.Element {
         />
       )}
       {pantalla.v === 'ficha' && (
-        <div hidden={conectando !== null}>
         <Ficha
           key={pantalla.ficha.datos.igdbId}
           ficha={pantalla.ficha}
-          ggdeals={ggdeals}
-          pausada={conectando !== null}
-          onConectarGgDeals={() => setConectando('ggdeals')}
           onCerrar={(cambio) => cerrarFicha(pantalla.ficha, cambio)}
           onInicio={() => setPantalla({ v: 'estanteria' })}
-        />
-        </div>
-      )}
-      {pantalla.v === 'ficha' && conectando === 'ggdeals' && (
-        <ConectarGgDeals
-          onConectado={(e) => {
-            setGgdeals(e)
-            setConectando(null)
-          }}
-          onCerrar={() => setConectando(null)}
         />
       )}
       {pantalla.v === 'conectar' && (

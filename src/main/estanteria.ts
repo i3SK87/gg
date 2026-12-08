@@ -87,7 +87,11 @@ const MIGRACIONES: string[] = [
    ALTER TABLE juegos ADD COLUMN aviso_drop TEXT;
    UPDATE juegos SET en_proceso_desde = actualizado WHERE estado = 'pendiente';`,
   // 9: fuera las horas jugadas, y con ellas la cuenta de Steam que las leía.
-  `DELETE FROM ajustes WHERE clave IN ('steam.clave', 'steam.id');`
+  `DELETE FROM ajustes WHERE clave IN ('steam.clave', 'steam.id');`,
+  // 10: Instant Gaming en lugar de GG.deals: fuera su clave, y visto_claves
+  // vuelve a empezar (ahora guarda el último precio visto en Instant Gaming).
+  `DELETE FROM ajustes WHERE clave = 'ggdeals.clave';
+   UPDATE juegos SET visto_claves = NULL;`
 ]
 
 interface Fila {

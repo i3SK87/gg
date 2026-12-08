@@ -15,12 +15,15 @@ export const NOMBRE_TIENDA: Record<TiendaOficial, string> = {
 /** Dónde se vende un juego según IGDB. */
 export interface DondeSeVende {
   titulo: string
+  /** Si sale en PC (Windows). */
+  pc: boolean
   gog: { id: string; url: string }[]
   microsoft: string[]
   /** La consola de Nintendo más nueva en la que sale, si sale en alguna. */
   nintendo: 'switch2' | 'switch' | null
 }
 
+export const PLATAFORMA_PC = 6
 export const PLATAFORMA_SWITCH = 130
 export const PLATAFORMA_SWITCH2 = 508
 const FUENTE_GOG = 5
@@ -54,6 +57,7 @@ export function dondeSeVende(j: TiendasIgdb): DondeSeVende {
   const p = j.platforms ?? []
   return {
     titulo: j.name ?? '',
+    pc: p.includes(PLATAFORMA_PC),
     gog,
     microsoft,
     nintendo: p.includes(PLATAFORMA_SWITCH2) ? 'switch2' : p.includes(PLATAFORMA_SWITCH) ? 'switch' : null
@@ -187,7 +191,7 @@ export function masBarato(
   const opciones: { rotulo: string; final: number; inicial: number; moneda: string }[] = []
   if (steam?.tipo === 'precio' && steam.final > 0) opciones.push({ rotulo: 'STEAM', final: steam.final, inicial: steam.inicial, moneda: steam.moneda })
   for (const t of tiendas ?? []) opciones.push({ rotulo: NOMBRE_TIENDA[t.tienda], final: t.final, inicial: t.inicial, moneda: t.moneda })
-  if (claves?.tipo === 'precio') opciones.push({ rotulo: 'GG.DEALS', final: claves.actual, inicial: claves.actual, moneda: claves.moneda })
-  // En empate gana la primera: las tiendas oficiales antes que las de claves.
+  if (claves?.tipo === 'precio') opciones.push({ rotulo: 'INSTANT GAMING', final: claves.final, inicial: claves.inicial, moneda: claves.moneda })
+  // En empate gana la primera: las tiendas oficiales antes que Instant Gaming.
   return opciones.reduce<(typeof opciones)[number] | null>((a, b) => (a === null || b.final < a.final ? b : a), null)
 }

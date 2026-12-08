@@ -98,17 +98,14 @@ export interface EstadoActualizacion {
 }
 
 /**
- * El precio más bajo en tiendas de claves (G2A, Instant Gaming, Gamivo…)
- * según GG.deals, solo con claves que se activan en España (región `es`:
- * EU y GLOBAL). Céntimos.
- * - precio: hay ofertas; el precio es el de la más barata.
- * - sin-ofertas: GG.deals tiene el juego, pero ninguna tienda de claves lo vende.
- * - no-esta: no está en Steam, o GG.deals no lo tiene.
+ * La clave en Instant Gaming, solo si se activa en España. Céntimos.
+ * - precio: la ficha más barata con existencias; `inicial` es su precio de antes.
+ * - agotado: la tiene, pero ahora no hay.
+ * - no-esta: Instant Gaming no la vende (o no para PC ni Switch 2).
  */
-/** De GG.deals: lo más barato en tiendas de claves. */
 export type PrecioClaves =
-  | { tipo: 'precio'; actual: number; moneda: string; url: string }
-  | { tipo: 'sin-ofertas'; url: string }
+  | { tipo: 'precio'; final: number; inicial: number; moneda: string; url: string }
+  | { tipo: 'agotado'; url: string }
   | { tipo: 'no-esta' }
 
 export type TiendaOficial = 'gog' | 'microsoft' | 'nintendo'
@@ -121,11 +118,6 @@ export interface PrecioTienda {
   inicial: number
   moneda: string
   url: string
-}
-
-export interface EstadoGgDeals {
-  /** Si hay clave guardada. */
-  configurado: boolean
 }
 
 /** Los avisos de estreno en Google Calendar. */

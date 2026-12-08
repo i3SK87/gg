@@ -31,7 +31,7 @@ async function pasada(estanteria: Estanteria, fuentes: Fuentes, alPulsar: () => 
     const wishlist = estanteria.lista().filter((j) => j.estado === 'wishlist')
     if (!wishlist.length) return
     const ids = wishlist.map((j) => j.igdbId)
-    // Cada tienda por su lado: si GG.deals no está conectado, Steam sigue.
+    // Cada tienda por su lado: si una falla, la otra sigue.
     const [steam, claves] = await Promise.all([
       fuentes.steam(ids).catch(() => null),
       fuentes.claves(ids).catch(() => null)
@@ -43,7 +43,7 @@ async function pasada(estanteria: Estanteria, fuentes: Fuentes, alPulsar: () => 
       const pc = claves?.[j.igdbId]
       const ahora: Record<Tienda, number | null> = {
         steam: steam ? (ps?.tipo === 'precio' ? ps.final : null) : antes.steam,
-        claves: claves ? (pc?.tipo === 'precio' ? pc.actual : null) : antes.claves
+        claves: claves ? (pc?.tipo === 'precio' ? pc.final : null) : antes.claves
       }
       for (const tienda of ['steam', 'claves'] as const) {
         if (esBajada(tienda, antes[tienda], ahora[tienda])) {

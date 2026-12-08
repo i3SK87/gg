@@ -11,18 +11,22 @@ de 1 a 5 y un comentario. Los datos (año, estudio, sistemas, portada) vienen de
 - **Un mes EN PROCESO pasa a DROP.** El día 29 avisa con una notificación de
   Windows («SE VA A DROPEAR…») y el 30 lo pasa, siempre con un día entre una
   cosa y otra. Solo con GG abierta.
+- **En la bandeja.** GG arranca con Windows escondida en la bandeja del
+  sistema, para seguir avisando de rebajas y drops. La X de la ventana la
+  esconde ahí; para cerrarla del todo, clic derecho en el icono → Salir.
 - **Precios de la wishlist.** En la ficha, los de España en Steam, GOG,
-  Microsoft Store (versión de PC) y la eShop de Nintendo; y, según
-  [GG.deals](https://gg.deals), la tienda de claves más barata, solo con claves
-  que se activan en España (EU y GLOBAL). En el inventario, solo el más barato de todos. GG.deals pide una
-  clave de su API, gratis, que se guarda cifrada como la de Twitch.
+  Microsoft Store (versión de PC) y la eShop de Nintendo; y la clave de
+  [Instant Gaming](https://www.instant-gaming.com/es/), solo si se activa en
+  España, con un botón que abre su ficha para comprarla. En el inventario,
+  solo el más barato de todos. Instant Gaming no tiene API: GG baja una vez por
+  semana su mapa del sitio (público) y lee el precio de cada ficha.
 - **Búsqueda.** Solo juegos oficiales (con distribuidora y con votos o
   expectación en IGDB), sin DLC, expansiones ni mods, del más nuevo al más viejo.
 - **Juegos sin salir.** Muestran su fecha (la primera en PC o Switch 2) y solo
   pueden ir a la wishlist. Al abrir GG se ponen al día las fechas de la wishlist.
 - **Avisos de rebaja.** Con GG abierta, mira los precios de la wishlist al
   abrir, cada seis horas y al volver de suspender, y avisa con una notificación
-  de Windows si bajan en Steam o en GG.deals (en claves, desde un 5 %).
+  de Windows si bajan en Steam o en Instant Gaming (aquí, desde un 5 %).
 - **Avisos de estreno en Google Calendar.** Opcional, desde la wishlist. GG
   crea un calendario «GG» y pone un evento a las 8:00 el día que sale cada juego
   de la wishlist con fecha exacta, con un aviso al empezar.
@@ -40,10 +44,9 @@ de 1 a 5 y un comentario. Los datos (año, estudio, sistemas, portada) vienen de
 GG no tiene servidor: todo se guarda en tu equipo, en `%APPDATA%GG`, y solo
 habla con los servicios que usas.
 
-- **IGDB, Steam, GG.deals, GOG, Microsoft y Nintendo**: GG les pide datos y
-  precios de juegos. A IGDB y
-  GG.deals les manda tus claves para identificarse; a ninguno le manda tu
-  inventario.
+- **IGDB, Steam, Instant Gaming, GOG, Microsoft y Nintendo**: GG les pide
+  datos y precios de juegos. A IGDB le manda tus claves para identificarse; a
+  ninguno le manda tu inventario.
 - **Google Calendar**, solo si lo conectas: GG pide el permiso más corto que
   hay (`calendar.app.created`), que solo deja crear calendarios y tocar los que
   ha creado GG. No ve tus otros calendarios ni nada más de tu cuenta. Sube el

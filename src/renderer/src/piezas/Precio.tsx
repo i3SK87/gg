@@ -57,11 +57,17 @@ export function PrecioLargo({
   )
 }
 
-/** El precio más bajo en tiendas de claves, para la ficha. */
+/** El precio en Instant Gaming, con el descuento si lo hay, para la ficha. */
 export function ClavesLargo({ precio, error }: { precio: PrecioClaves | undefined; error: string | null }): React.JSX.Element {
   if (error) return <span className="precio-nota">{error}</span>
   if (!precio) return <span className="precio-nota">MIRANDO_</span>
-  if (precio.tipo === 'no-esta') return <span className="precio-nota">NO ESTÁ EN GG.DEALS</span>
-  if (precio.tipo === 'sin-ofertas') return <span className="precio-nota">SIN OFERTAS</span>
-  return <span className="precio">{dinero(precio.actual, precio.moneda)}</span>
+  if (precio.tipo === 'no-esta') return <span className="precio-nota">NO ESTÁ EN INSTANT GAMING</span>
+  if (precio.tipo === 'agotado') return <span className="precio-nota">AGOTADO</span>
+  const descuento = precio.inicial > precio.final ? Math.round((1 - precio.final / precio.inicial) * 100) : 0
+  return (
+    <span className="precio">
+      {dinero(precio.final, precio.moneda)}
+      {descuento > 0 && <span className="descuento">−{descuento}%</span>}
+    </span>
+  )
 }
