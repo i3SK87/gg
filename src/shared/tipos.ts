@@ -29,8 +29,11 @@ export interface Salida {
 /** En qué punto está un juego. */
 export type Estado = 'completado' | 'pendiente' | 'wishlist' | 'drop'
 
-/** Lo que se ve en el inventario: todo, o un estado. */
-export type Filtro = 'todo' | Estado
+/** Todo, o un estado. */
+export type FiltroEstado = 'todo' | Estado
+
+/** Lo que se ve en el inventario: todo, un estado, o lo de la wishlist que está rebajado. */
+export type Filtro = FiltroEstado | 'oferta'
 
 /** Un juego apuntado: los datos y lo que te pareció. */
 export interface JuegoApuntado extends DatosJuego {

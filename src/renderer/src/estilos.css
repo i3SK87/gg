@@ -648,13 +648,9 @@ textarea::placeholder {
   letter-spacing: 0.04em;
 }
 
+/* En la ficha, el descuento en verde y del tamaño del precio. */
 .precio .descuento {
-  font-size: 22px;
-}
-
-.precio .antes {
-  font-size: 20px;
-  color: var(--apagado);
+  color: #39ff14;
 }
 
 .precio-nota {
@@ -898,6 +894,27 @@ textarea::placeholder {
   color: var(--gris);
   text-align: left;
   overflow-wrap: anywhere;
+}
+
+/* EN PROCESO: naranja eléctrico, con una luz que le pasa por delante de izquierda a derecha. */
+.juego .marca.pendiente {
+  color: #ff6a00;
+  background: linear-gradient(100deg, #ff6a00 0%, #ff6a00 36%, #fff0dd 50%, #ff6a00 64%, #ff6a00 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: luz-naranja 2.6s linear infinite;
+}
+
+@keyframes luz-naranja {
+  0% {
+    background-position: 100% 0;
+  }
+  70%,
+  100% {
+    background-position: 0% 0;
+  }
 }
 
 .juego .marca.completado {

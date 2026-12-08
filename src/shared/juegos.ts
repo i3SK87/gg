@@ -1,4 +1,4 @@
-import type { DatosJuego, Estado, Filtro, FiltroAnio, JuegoApuntado, Orden, Salida } from './tipos'
+import type { DatosJuego, Estado, FiltroEstado, FiltroAnio, JuegoApuntado, Orden, Salida } from './tipos'
 
 export const NOTA_MIN = 1
 export const NOTA_MAX = 5
@@ -26,8 +26,9 @@ export function nombreEstado(e: Estado): string {
 
 /** Qué nota admite cada estado. */
 export function notaPedida(estado: Estado): 'obligatoria' | 'opcional' | 'ninguna' {
-  // Solo se valora lo que se ha acabado.
-  return estado === 'completado' ? 'obligatoria' : 'ninguna'
+  // Lo acabado se valora siempre; lo abandonado, si quieres.
+  if (estado === 'completado') return 'obligatoria'
+  return estado === 'drop' ? 'opcional' : 'ninguna'
 }
 
 /** Solo se comenta lo acabado o abandonado: ni la wishlist ni lo que está EN PROCESO. */
@@ -93,7 +94,7 @@ export function porFechaDeSalida<T extends DatosJuego>(lista: readonly T[]): T[]
   return [...lista].sort((a, b) => claveDeFecha(b).localeCompare(claveDeFecha(a)) || comparar(a.titulo, b.titulo))
 }
 
-export function filtrar(juegos: readonly JuegoApuntado[], filtro: Filtro): JuegoApuntado[] {
+export function filtrar(juegos: readonly JuegoApuntado[], filtro: FiltroEstado): JuegoApuntado[] {
   return filtro === 'todo' ? [...juegos] : juegos.filter((j) => j.estado === filtro)
 }
 

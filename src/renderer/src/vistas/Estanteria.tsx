@@ -8,6 +8,7 @@ import { Corazon } from '../piezas/Corazon'
 import { Desplegable } from '../piezas/Desplegable'
 import { Puntos } from '../piezas/Puntos'
 import { MasBaratoCorto } from '../piezas/Precio'
+import { enOferta } from '@shared/tiendas'
 import { Actualizacion } from '../piezas/Actualizacion'
 
 /**
@@ -25,7 +26,11 @@ const ORDENES: [{ id: Orden; nombre: string }, { id: Orden; nombre: string }][] 
   ]
 ]
 
-const FILTROS: { id: Filtro; nombre: string }[] = [{ id: 'todo', nombre: 'TODO' }, ...ESTADOS]
+// EN OFERTA va detrás de WISHLIST: es lo rebajado de la wishlist.
+const FILTROS: { id: Filtro; nombre: string }[] = [
+  { id: 'todo', nombre: 'TODO' },
+  ...ESTADOS.flatMap((e): { id: Filtro; nombre: string }[] => (e.id === 'wishlist' ? [e, { id: 'oferta', nombre: 'EN OFERTA' }] : [e]))
+]
 
 export function Estanteria({
   juegos,
@@ -57,13 +62,19 @@ export function Estanteria({
   onBuscar: () => void
   onAbrir: (j: JuegoApuntado) => void
 }): React.JSX.Element {
-  const delEstado = useMemo(() => (juegos ? filtrar(juegos, filtro) : []), [juegos, filtro])
+  const delEstado = useMemo(() => {
+    if (!juegos) return []
+    if (filtro !== 'oferta') return filtrar(juegos, filtro)
+    return juegos.filter((j) => j.estado === 'wishlist' && enOferta(precios[j.igdbId], tiendas[j.igdbId]))
+  }, [juegos, filtro, precios, tiendas])
+  // Lo que aún espera precio, para no decir «nada en oferta» antes de saberlo.
+  const mirandoOfertas = filtro === 'oferta' && !!juegos?.some((j) => j.estado === 'wishlist' && (!precios[j.igdbId] || !tiendas[j.igdbId]))
   const anios = useMemo(() => aniosDe(delEstado), [delEstado])
   // Si el año elegido no está en este filtro, se ven todos.
   const anioReal: FiltroAnio = anio !== 'todos' && !anios.includes(anio) ? 'todos' : anio
   const visibles = useMemo(() => ordenar(filtrarPorAnio(delEstado, anioReal), orden), [delEstado, anioReal, orden])
-  // VALORACIÓN, solo en COMPLETADO: lo único que se valora.
-  const ordenes = ORDENES.filter(([uno]) => filtro === 'completado' || uno.id !== 'valoracion-mas')
+  // VALORACIÓN, solo en COMPLETADO y DROP: lo único que se valora.
+  const ordenes = ORDENES.filter(([uno]) => filtro === 'completado' || filtro === 'drop' || uno.id !== 'valoracion-mas')
 
   return (
     <>
@@ -142,7 +153,7 @@ export function Estanteria({
 
         {juegos && juegos.length > 0 && visibles.length === 0 && filtro !== 'todo' && (
           <div className="vacio">
-            <span>NADA EN {nombreEstado(filtro)}.</span>
+            <span>{filtro === 'oferta' ? (mirandoOfertas ? 'MIRANDO PRECIOS_' : 'NADA EN OFERTA.') : `NADA EN ${nombreEstado(filtro)}.`}</span>
           </div>
         )}
 
@@ -151,7 +162,7 @@ export function Estanteria({
             {visibles.map((j) => (
               <button key={j.igdbId} type="button" className="juego" onClick={() => onAbrir(j)}>
                 <Portada id={j.portadaId} titulo={j.titulo}>
-                  {j.estado === 'wishlist' && filtro !== 'wishlist' && <Corazon />}
+                  {j.estado === 'wishlist' && filtro !== 'wishlist' && filtro !== 'oferta' && <Corazon />}
                 </Portada>
                 <Rotulo texto={j.titulo} className="titulo" />
                 {j.nota !== null && <Puntos nota={j.nota} />}

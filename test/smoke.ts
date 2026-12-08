@@ -11,6 +11,7 @@ import { queToca, textoAvisoDrop } from '../src/shared/abandono'
 import { PreciosTiendas, enlaceDeTienda } from '../src/main/tiendas'
 import {
   dondeSeVende,
+  enOferta,
   elegirGog,
   elegirNintendo,
   leerPreciosGog,
@@ -154,9 +155,9 @@ async function principal(): Promise<void> {
     'completado pide nota; wishlist no la admite'
   )
   igual(
-    [notaPermitida('pendiente', null), notaPermitida('pendiente', 2), notaPermitida('drop', null), notaPermitida('drop', 3)],
-    [true, false, true, false],
-    'solo se valoran los completados: pendiente y drop, sin nota'
+    [notaPermitida('pendiente', null), notaPermitida('pendiente', 2), notaPermitida('drop', null), notaPermitida('drop', 3), notaPermitida('drop', 9)],
+    [true, false, true, true, false],
+    'EN PROCESO, sin nota; DROP, con nota o sin ella'
   )
   const mezcla = [
     juego(1, 'Celeste', { nota: 5 }),
@@ -346,6 +347,19 @@ async function principal(): Promise<void> {
     await t.de(donde)
     igual(pedidas.length > antes + 3, true, 'lo fallido se vuelve a pedir')
   }
+
+  // ── En oferta ──────────────────────────────────────────
+  igual(
+    [
+      enOferta({ tipo: 'precio', steamId: 1, moneda: 'EUR', final: 1999, inicial: 3999, descuento: 50 }, []),
+      enOferta({ tipo: 'precio', steamId: 1, moneda: 'EUR', final: 3999, inicial: 3999, descuento: 0 }, [{ tienda: 'gog', final: 1500, inicial: 2000, moneda: 'EUR', url: '' }]),
+      enOferta({ tipo: 'precio', steamId: 1, moneda: 'EUR', final: 3999, inicial: 3999, descuento: 0 }, [{ tienda: 'gog', final: 2000, inicial: 2000, moneda: 'EUR', url: '' }]),
+      enOferta({ tipo: 'no-esta' }, undefined),
+      enOferta(undefined, undefined)
+    ],
+    [true, true, false, false, false],
+    'en oferta: rebajado en Steam o en una tienda oficial'
+  )
 
   // ── Rebajas ────────────────────────────────────────────
   igual(
@@ -556,7 +570,9 @@ async function principal(): Promise<void> {
   await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'completado', nota: 6, comentario: '' }), 'DEL 1 AL 5', 'nota 6, rechazada')
   await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'completado', nota: null, comentario: '' }), 'NECESITA NOTA', 'completado sin nota, rechazado')
   await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'wishlist', nota: 3, comentario: '' }), 'SOLO SE VALORAN', 'wishlist con nota, rechazado')
-  await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'drop', nota: 2, comentario: '' }), 'SOLO SE VALORAN', 'drop con nota, rechazado')
+  igual(e.apuntar({ datos: datos(11, 'X'), estado: 'drop', nota: 2, comentario: '' }).nota, 2, 'drop con nota, guardado')
+  await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'drop', nota: 6, comentario: '' }), 'DEL 1 AL 5', 'drop con nota 6, rechazado')
+  igual(e.quitar(11), true, 'el de DROP se quita')
   igual(e.apuntar({ datos: datos(12, 'Deseado'), estado: 'wishlist', nota: null, comentario: 'por qué' }).comentario, '', 'en la wishlist no se guarda comentario')
   igual(e.apuntar({ datos: datos(12, 'Deseado'), estado: 'pendiente', nota: null, comentario: 'qué tal' }).comentario, '', 'EN PROCESO tampoco')
   igual(e.apuntar({ datos: datos(12, 'Deseado'), estado: 'drop', nota: null, comentario: 'aburrido' }).comentario, 'aburrido', 'en DROP, sí')

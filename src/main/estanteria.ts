@@ -278,7 +278,9 @@ export class Estanteria {
       throw new Error(
         estado === 'completado'
           ? 'UN JUEGO COMPLETADO NECESITA NOTA, DEL 1 AL 5.'
-          : 'SOLO SE VALORAN LOS JUEGOS COMPLETADOS.'
+          : estado === 'drop'
+            ? 'LA NOTA VA DEL 1 AL 5.'
+            : 'SOLO SE VALORAN LOS JUEGOS COMPLETADOS O DROPEADOS.'
       )
     }
     if (!Number.isInteger(datos.igdbId) || datos.igdbId <= 0) throw new Error('Ese juego no tiene un id de IGDB válido.')

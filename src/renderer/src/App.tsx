@@ -43,8 +43,8 @@ export function App(): React.JSX.Element {
   const [anio, setAnio] = useState<FiltroAnio>('todos')
   const cambiarFiltro = (f: Filtro): void => {
     setFiltro(f)
-    // La valoración solo existe en COMPLETADO.
-    if (f !== 'completado') setOrden((o) => (o === 'valoracion-mas' || o === 'valoracion-menos' ? 'fecha' : o))
+    // La valoración solo existe en COMPLETADO y DROP.
+    if (f !== 'completado' && f !== 'drop') setOrden((o) => (o === 'valoracion-mas' || o === 'valoracion-menos' ? 'fecha' : o))
   }
   const [precios, setPrecios] = useState<Record<number, PrecioSteam>>({})
   const [claves, setClaves] = useState<Record<number, PrecioClaves>>({})

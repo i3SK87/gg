@@ -26,23 +26,18 @@ export function MasBaratoCorto({
   )
 }
 
-/** El precio de una tienda oficial con el de antes tachado si hay rebaja, para la ficha. */
+/** El precio de una tienda oficial, con el descuento si hay rebaja, para la ficha. */
 export function TiendaLargo({ precio }: { precio: PrecioTienda }): React.JSX.Element {
   const descuento = precio.inicial > precio.final ? Math.round((1 - precio.final / precio.inicial) * 100) : 0
   return (
     <span className="precio hud">
       {dinero(precio.final, precio.moneda)}
-      {descuento > 0 && (
-        <>
-          <span className="descuento">−{descuento}%</span>
-          <s className="antes">{dinero(precio.inicial, precio.moneda)}</s>
-        </>
-      )}
+      {descuento > 0 && <span className="descuento">−{descuento}%</span>}
     </span>
   )
 }
 
-/** El precio de Steam con el de antes tachado si hay rebaja, para la ficha. */
+/** El precio de Steam, con el descuento si hay rebaja, para la ficha. */
 export function PrecioLargo({
   precio,
   error
@@ -57,12 +52,7 @@ export function PrecioLargo({
   return (
     <span className="precio hud">
       {dinero(precio.final, precio.moneda)}
-      {precio.descuento > 0 && (
-        <>
-          <span className="descuento">−{precio.descuento}%</span>
-          <s className="antes">{dinero(precio.inicial, precio.moneda)}</s>
-        </>
-      )}
+      {precio.descuento > 0 && <span className="descuento">−{precio.descuento}%</span>}
     </span>
   )
 }
