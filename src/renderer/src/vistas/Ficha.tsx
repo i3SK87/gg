@@ -213,7 +213,7 @@ export function Ficha({
                   )}
                 </div>
                 <div className="linea">
-                  <span className="rotulo-tienda">CLAVES (ES)</span>
+                  <span className="rotulo-tienda">GG.DEALS</span>
                   {ggdeals?.configurado ? (
                     <>
                       <ClavesLargo precio={claves} error={errorClaves} />
