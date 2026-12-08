@@ -179,12 +179,6 @@ export function leerPreciosNintendo(cuerpo: unknown): Map<string, Importe> {
 }
 
 /** El precio más barato de todos los que se saben, para el inventario. */
-/** Si está rebajado en Steam o en alguna tienda oficial. Las claves no cuentan: no tienen precio de antes. */
-export function enOferta(steam: PrecioSteam | undefined, tiendas: PrecioTienda[] | undefined): boolean {
-  if (steam?.tipo === 'precio' && steam.descuento > 0) return true
-  return (tiendas ?? []).some((t) => t.inicial > t.final)
-}
-
 export function masBarato(
   steam: PrecioSteam | undefined,
   claves: PrecioClaves | undefined,
@@ -196,4 +190,13 @@ export function masBarato(
   if (claves?.tipo === 'precio') opciones.push({ rotulo: 'GG.DEALS', final: claves.actual, inicial: claves.actual, moneda: claves.moneda })
   // En empate gana la primera: las tiendas oficiales antes que las de claves.
   return opciones.reduce<(typeof opciones)[number] | null>((a, b) => (a === null || b.final < a.final ? b : a), null)
+}
+
+/**
+ * Si está en oferta: el precio más barato, el que sale en la tarjeta, está rebajado.
+ * Si lo más barato es una clave (sin precio de antes), no cuenta.
+ */
+export function enOferta(steam: PrecioSteam | undefined, claves: PrecioClaves | undefined, tiendas: PrecioTienda[] | undefined): boolean {
+  const mejor = masBarato(steam, claves, tiendas)
+  return mejor !== null && mejor.inicial > mejor.final
 }

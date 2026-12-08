@@ -29,11 +29,8 @@ export interface Salida {
 /** En qué punto está un juego. */
 export type Estado = 'completado' | 'pendiente' | 'wishlist' | 'drop'
 
-/** Todo, o un estado. */
-export type FiltroEstado = 'todo' | Estado
-
-/** Lo que se ve en el inventario: todo, un estado, o lo de la wishlist que está rebajado. */
-export type Filtro = FiltroEstado | 'oferta'
+/** Lo que se ve en el inventario: todo, o un estado. */
+export type Filtro = 'todo' | Estado
 
 /** Un juego apuntado: los datos y lo que te pareció. */
 export interface JuegoApuntado extends DatosJuego {
@@ -80,7 +77,7 @@ export type PrecioSteam =
   | { tipo: 'no-esta' }
 
 /** Por defecto, por fecha (lo más nuevo arriba); los demás, en sus dos sentidos. */
-export type Orden = 'fecha' | 'valoracion-mas' | 'valoracion-menos' | 'a-z' | 'z-a'
+export type Orden = 'fecha' | 'valoracion-mas' | 'valoracion-menos' | 'precio-menos' | 'precio-mas' | 'a-z' | 'z-a'
 
 /** El año de salida por el que se filtra: uno, los que aún no tienen fecha, o todos. */
 export type FiltroAnio = number | 'tba' | 'todos'

@@ -880,7 +880,7 @@ textarea::placeholder {
 }
 
 /* El completado, en verde eléctrico. */
-/* COMPLETADO: el comentario bajo la portada, como cita; si es largo, cuatro líneas. */
+/* COMPLETADO y DROP: el comentario bajo la portada, como cita; si es largo, cuatro líneas. */
 .juego .cita {
   display: -webkit-box;
   -webkit-box-orient: vertical;

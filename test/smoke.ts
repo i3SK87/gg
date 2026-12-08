@@ -348,18 +348,33 @@ async function principal(): Promise<void> {
     igual(pedidas.length > antes + 3, true, 'lo fallido se vuelve a pedir')
   }
 
+  // ── Por precio ─────────────────────────────────────────
+  {
+    const j = (id: number, titulo: string) => ({ ...datos(id, titulo), estado: 'wishlist', nota: null, comentario: '', apuntado: '', actualizado: '' }) as unknown as Parameters<typeof ordenar>[0][number]
+    const lista = [j(1, 'Caro'), j(2, 'Sin precio'), j(3, 'Barato'), j(4, 'Medio')]
+    const precio: Record<number, number | null> = { 1: 6999, 2: null, 3: 999, 4: 2999 }
+    const de = (x: { igdbId: number }) => precio[x.igdbId]
+    igual(ordenar(lista, 'precio-menos', de).map((x) => x.titulo), ['Barato', 'Medio', 'Caro', 'Sin precio'], 'precio −: lo más barato primero, sin precio al final')
+    igual(ordenar(lista, 'precio-mas', de).map((x) => x.titulo), ['Caro', 'Medio', 'Barato', 'Sin precio'], 'precio +: lo más caro primero, sin precio al final')
+  }
+
   // ── En oferta ──────────────────────────────────────────
-  igual(
-    [
-      enOferta({ tipo: 'precio', steamId: 1, moneda: 'EUR', final: 1999, inicial: 3999, descuento: 50 }, []),
-      enOferta({ tipo: 'precio', steamId: 1, moneda: 'EUR', final: 3999, inicial: 3999, descuento: 0 }, [{ tienda: 'gog', final: 1500, inicial: 2000, moneda: 'EUR', url: '' }]),
-      enOferta({ tipo: 'precio', steamId: 1, moneda: 'EUR', final: 3999, inicial: 3999, descuento: 0 }, [{ tienda: 'gog', final: 2000, inicial: 2000, moneda: 'EUR', url: '' }]),
-      enOferta({ tipo: 'no-esta' }, undefined),
-      enOferta(undefined, undefined)
-    ],
-    [true, true, false, false, false],
-    'en oferta: rebajado en Steam o en una tienda oficial'
-  )
+  {
+    const steam = (final: number, inicial: number) => ({ tipo: 'precio' as const, steamId: 1, moneda: 'EUR', final, inicial, descuento: Math.round((1 - final / inicial) * 100) })
+    const gog = (final: number, inicial: number) => [{ tienda: 'gog' as const, final, inicial, moneda: 'EUR', url: '' }]
+    const clave = (actual: number) => ({ tipo: 'precio' as const, actual, moneda: 'EUR', url: '' })
+    igual(
+      [
+        enOferta(steam(1999, 3999), undefined, []),
+        enOferta(steam(3999, 3999), undefined, gog(1500, 2000)),
+        enOferta(steam(3999, 3999), clave(900), gog(1500, 2000)),
+        enOferta(steam(3999, 3999), undefined, gog(2000, 2000)),
+        enOferta({ tipo: 'no-esta' }, undefined, undefined)
+      ],
+      [true, true, false, false, false],
+      'en oferta: lo más barato está rebajado; una clave más barata, no'
+    )
+  }
 
   // ── Rebajas ────────────────────────────────────────────
   igual(

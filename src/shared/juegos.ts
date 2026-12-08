@@ -1,4 +1,4 @@
-import type { DatosJuego, Estado, FiltroEstado, FiltroAnio, JuegoApuntado, Orden, Salida } from './tipos'
+import type { DatosJuego, Estado, Filtro, FiltroAnio, JuegoApuntado, Orden, Salida } from './tipos'
 
 export const NOTA_MIN = 1
 export const NOTA_MAX = 5
@@ -54,12 +54,23 @@ const comparar = new Intl.Collator('es', { sensitivity: 'base', numeric: true })
  * Ordena el inventario sin tocar la lista que le pasan. Cada criterio desempata
  * por título, para que el orden no baile entre una carga y otra.
  */
-export function ordenar(juegos: readonly JuegoApuntado[], orden: Orden): JuegoApuntado[] {
+export function ordenar(
+  juegos: readonly JuegoApuntado[],
+  orden: Orden,
+  /** Para ordenar por precio: el de la tarjeta, en céntimos, o null si no tiene. */
+  precioDe: (j: JuegoApuntado) => number | null = () => null
+): JuegoApuntado[] {
   const copia = [...juegos]
   const porTitulo = (a: JuegoApuntado, b: JuegoApuntado): number => comparar(a.titulo, b.titulo)
   // En los dos sentidos, lo que no tiene nota o fecha va al final.
   const porNota = (signo: number) => (a: JuegoApuntado, b: JuegoApuntado): number =>
     (a.nota === null ? 1 : 0) - (b.nota === null ? 1 : 0) || signo * ((a.nota ?? 0) - (b.nota ?? 0)) || porTitulo(a, b)
+  // Lo que no tiene precio, al final en los dos sentidos.
+  const porPrecio = (signo: number) => (a: JuegoApuntado, b: JuegoApuntado): number => {
+    const x = precioDe(a)
+    const y = precioDe(b)
+    return (x === null ? 1 : 0) - (y === null ? 1 : 0) || signo * ((x ?? 0) - (y ?? 0)) || porTitulo(a, b)
+  }
   const porFecha = (signo: number) => (a: JuegoApuntado, b: JuegoApuntado): number => {
     const x = claveDeFecha(a)
     const y = claveDeFecha(b)
@@ -76,6 +87,10 @@ export function ordenar(juegos: readonly JuegoApuntado[], orden: Orden): JuegoAp
       return copia.sort(porTitulo)
     case 'z-a':
       return copia.sort((a, b) => porTitulo(b, a))
+    case 'precio-menos':
+      return copia.sort(porPrecio(1))
+    case 'precio-mas':
+      return copia.sort(porPrecio(-1))
   }
 }
 
@@ -94,7 +109,7 @@ export function porFechaDeSalida<T extends DatosJuego>(lista: readonly T[]): T[]
   return [...lista].sort((a, b) => claveDeFecha(b).localeCompare(claveDeFecha(a)) || comparar(a.titulo, b.titulo))
 }
 
-export function filtrar(juegos: readonly JuegoApuntado[], filtro: FiltroEstado): JuegoApuntado[] {
+export function filtrar(juegos: readonly JuegoApuntado[], filtro: Filtro): JuegoApuntado[] {
   return filtro === 'todo' ? [...juegos] : juegos.filter((j) => j.estado === filtro)
 }
 

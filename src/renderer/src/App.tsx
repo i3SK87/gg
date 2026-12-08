@@ -41,8 +41,14 @@ export function App(): React.JSX.Element {
   // Se abre en EN PROCESO: lo que se está jugando.
   const [filtro, setFiltro] = useState<Filtro>('pendiente')
   const [anio, setAnio] = useState<FiltroAnio>('todos')
+  const [ofertas, setOfertas] = useState(false)
   const cambiarFiltro = (f: Filtro): void => {
     setFiltro(f)
+    // EN OFERTA solo existe en WISHLIST.
+    if (f !== 'wishlist') {
+      setOfertas(false)
+      setOrden((o) => (o === 'precio-menos' || o === 'precio-mas' ? 'fecha' : o))
+    }
     // La valoración solo existe en COMPLETADO y DROP.
     if (f !== 'completado' && f !== 'drop') setOrden((o) => (o === 'valoracion-mas' || o === 'valoracion-menos' ? 'fecha' : o))
   }
@@ -172,6 +178,8 @@ export function App(): React.JSX.Element {
           orden={orden}
           filtro={filtro}
           anio={anio}
+          ofertas={ofertas}
+          onOfertas={setOfertas}
           precios={precios}
           claves={claves}
           tiendas={tiendas}
