@@ -81,7 +81,7 @@ export function Estanteria({
     uno.id === 'valoracion-mas' ? filtro === 'completado' || filtro === 'drop' : uno.id === 'precio-menos' ? filtro === 'wishlist' : true
   )
 
-  // PRECIO va antes que FECHA; el resto, después.
+  // PRECIO y VALORACIÓN van antes que FECHA; A-Z, después.
   const boton = ([uno, otro]: [Sentido, Sentido]): React.JSX.Element => {
     const activo = orden === uno.id || orden === otro.id
     return (
@@ -115,7 +115,7 @@ export function Estanteria({
           <h1>INVENTARIO</h1>
           {delEstado.length > 1 && (
             <nav className="orden" aria-label="Orden">
-              {ordenes.filter(([uno]) => uno.id === 'precio-menos').map(boton)}
+              {ordenes.filter(([uno]) => uno.id !== 'a-z').map(boton)}
               {anios.length > 1 && (
                 <Desplegable<FiltroAnio>
                   rotulo="FECHA"
@@ -128,7 +128,7 @@ export function Estanteria({
                   onElegir={onAnio}
                 />
               )}
-              {ordenes.filter(([uno]) => uno.id !== 'precio-menos').map(boton)}
+              {ordenes.filter(([uno]) => uno.id === 'a-z').map(boton)}
             </nav>
           )}
         </div>
