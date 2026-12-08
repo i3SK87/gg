@@ -138,7 +138,11 @@ export function Buscar({
                   <span className="datos">
                     <span className="titulo">{r.titulo}</span>
                     {meta(r) && <span className="meta">{meta(r)}</span>}
-                    {r.plataformas.length > 0 && <span className="sistemas">{r.plataformas.join(', ')}</span>}
+                    {r.distribuidoras.length > 0 && (
+                      <span className="sistemas">
+                        {r.distribuidoras.length > 1 ? 'DISTRIBUIDORAS' : 'DISTRIBUIDORA'}: {r.distribuidoras.join(', ')}
+                      </span>
+                    )}
                   </span>
                   <span className="lado">
                     {r.apunte !== null ? (
