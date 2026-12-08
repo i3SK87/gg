@@ -8,6 +8,7 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { contarJuegos, dinero, filtrar, hoy, noHaSalido, porFechaDeSalida, notaPermitida, notaValida, ordenar, textoSalida, urlPortada } from '../src/shared/juegos'
+import { cambiosPendientes, eventosDeseados, idDeEvento } from '../src/shared/calendario'
 import { consultaBusqueda, consultaPorId, consultaSteam, interpretar, salidaDe, steamIdDe } from '../src/shared/igdb'
 import { DatabaseSync } from 'node:sqlite'
 import { PreciosSteam, leerPrecio } from '../src/main/steam'
@@ -194,6 +195,48 @@ async function principal(): Promise<void> {
     'si ha salido: el mismo día ya cuenta como salido; TBD no; sin datos, sí'
   )
   igual(hoy(new Date(2026, 11, 8, 23, 30)), '2026-12-08', 'hoy en hora local')
+
+  // ── Avisos de estreno en Google Calendar ───────────────
+  const ap = (igdbId: number, titulo: string, estado: JuegoApuntado['estado'], salida: JuegoApuntado['salida']): JuegoApuntado => ({
+    ...datos(igdbId, titulo, { salida }),
+    estado,
+    nota: null,
+    comentario: '',
+    apuntado: '2026-12-01T00:00:00.000Z',
+    actualizado: '2026-12-01T00:00:00.000Z'
+  })
+  const wishlistCal = [
+    ap(1, 'GTA VI', 'wishlist', { fecha: '2026-11-19', precision: 'dia' }),
+    ap(2, 'Hoy', 'wishlist', { fecha: '2026-12-08', precision: 'dia' }),
+    ap(3, 'Futuro', 'wishlist', { fecha: '2027-03-18', precision: 'dia' }),
+    ap(4, 'Solo año', 'wishlist', { fecha: '2028-12-31', precision: 'anio' }),
+    ap(5, 'Sin fecha', 'wishlist', { fecha: null, precision: 'tbd' }),
+    ap(6, 'Jugando', 'pendiente', { fecha: '2027-01-01', precision: 'dia' })
+  ]
+  const deseados = eventosDeseados(wishlistCal, '2026-12-08', 'Europe/Madrid')
+  igual(deseados.map((e) => e.summary), ['Sale hoy: Hoy', 'Sale hoy: Futuro'], 'solo wishlist, con día exacto y de hoy en adelante')
+  igual(
+    [deseados[1].id, deseados[1].start, deseados[1].reminders.overrides],
+    ['gg3d20270318', { dateTime: '2027-03-18T08:00:00', timeZone: 'Europe/Madrid' }, [{ method: 'popup', minutes: 0 }]],
+    'el evento: id fijo, a las 8:00 y aviso al empezar'
+  )
+  cierto(/^[a-v0-9]{5,1024}$/.test(idDeEvento(1030300, '2027-03-18')), 'el id es válido para Google')
+  const firma = deseados[1].extendedProperties.private.firma
+  igual(
+    cambiosPendientes(
+      deseados,
+      [
+        { id: 'gg2d20261208', firma: 'otra', fecha: '2026-12-08' },
+        { id: 'gg3d20270318', firma, fecha: '2027-03-18' },
+        { id: 'gg9d20270101', firma: 'x', fecha: '2027-01-01' },
+        { id: 'gg8d20261101', firma: 'x', fecha: '2026-11-01' },
+        { id: 'amano', firma: null, fecha: '2027-02-02' }
+      ],
+      '2026-12-08'
+    ),
+    { crear: [], cambiar: [deseados[0]], borrar: ['gg9d20270101'] },
+    'cambia lo distinto, borra lo que sobra de GG, deja lo pasado y lo apuntado a mano'
+  )
   igual(
     porFechaDeSalida([
       datos(1, 'Viejo', { anio: 1998 }),

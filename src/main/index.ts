@@ -5,6 +5,7 @@ import { Estanteria } from './estanteria'
 import { ESQUEMA, Portadas, idDeUrl } from './portadas'
 import { registrarIpc } from './ipc'
 import { iniciarActualizaciones } from './actualizaciones'
+import { iniciarCalendario } from './calendario'
 import type { Cifrador } from './credenciales'
 
 const FONDO = '#0C0C0C'
@@ -95,6 +96,7 @@ if (!app.requestSingleInstanceLock()) {
     registrarIpc(estanteria, cifrador)
     crearVentana()
     iniciarActualizaciones((e) => ventana?.webContents.send('actualizacion:cambio', e))
+    iniciarCalendario(datos, estanteria, (e) => ventana?.webContents.send('calendario:cambio', e))
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) crearVentana()

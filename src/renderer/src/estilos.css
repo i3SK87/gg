@@ -822,3 +822,19 @@ textarea::placeholder {
     font-size: 40px;
   }
 }
+
+/* Avisos de estreno en Google Calendar, encima de la wishlist. */
+.avisos {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: -16px 0 36px;
+  color: var(--apagado);
+  font-size: 20px;
+  letter-spacing: 0.06em;
+}
+
+.avisos .aviso {
+  color: #ff8a98;
+}

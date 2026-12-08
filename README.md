@@ -14,6 +14,9 @@ de 1 a 5 y un comentario. Los datos (año, estudio, sistemas, portada) vienen de
   expectación en IGDB), sin DLC, expansiones ni mods, del más nuevo al más viejo.
 - **Juegos sin salir.** Muestran su fecha (la primera en PC o Switch 2) y solo
   pueden ir a la wishlist. Al abrir GG se ponen al día las fechas de la wishlist.
+- **Avisos de estreno en Google Calendar.** Opcional, desde la wishlist. GG
+  crea un calendario «GG» y pone un evento a las 8:00 el día que sale cada juego
+  de la wishlist con fecha exacta, con un aviso al empezar.
 
 - **Local.** El inventario vive en `%APPDATA%\GG\gg.db` (SQLite) y las portadas
   de tus juegos en `%APPDATA%\GG\portadas`, así que se ve igual sin internet.
@@ -22,6 +25,23 @@ de 1 a 5 y un comentario. Los datos (año, estudio, sistemas, portada) vienen de
   Windows (DPAPI).
 - **Se actualiza sola** desde las releases de este repositorio: avisa en la
   cabecera y no descarga nada hasta que lo pulsas.
+
+## Tus datos
+
+GG no tiene servidor: todo se guarda en tu equipo, en `%APPDATA%GG`, y solo
+habla con los servicios que usas.
+
+- **IGDB, Steam y GG.deals**: GG les pide datos y precios de juegos. A IGDB y
+  GG.deals les manda tus claves para identificarse; a ninguno le manda tu
+  inventario.
+- **Google Calendar**, solo si lo conectas: GG pide el permiso más corto que
+  hay (`calendar.app.created`), que solo deja crear calendarios y tocar los que
+  ha creado GG. No ve tus otros calendarios ni nada más de tu cuenta. Sube el
+  título y la fecha de salida de los juegos de tu wishlist que tienen día
+  exacto, y nada más. El permiso se guarda cifrado con tu usuario de Windows.
+  Al desconectar, GG lo revoca; el calendario «GG» se queda en tu cuenta hasta
+  que lo borres tú.
+- Ninguno de estos datos se comparte con nadie más.
 
 ## Desarrollo
 

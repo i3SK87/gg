@@ -108,3 +108,14 @@ export interface EstadoGgDeals {
   /** Si hay clave guardada. */
   configurado: boolean
 }
+
+/** Los avisos de estreno en Google Calendar. */
+export interface EstadoCalendario {
+  /** «sin-credenciales»: falta `google-oauth.json` en la carpeta de datos. */
+  fase: 'sin-credenciales' | 'desconectado' | 'conectando' | 'sincronizando' | 'al-dia' | 'error'
+  /** Cuántos estrenos hay en el calendario. */
+  eventos: number
+  mensaje: string | null
+  /** Mientras se espera el permiso: el enlace de Google, por si el navegador no se abrió. */
+  enlace: string | null
+}

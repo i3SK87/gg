@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { AvisosCalendario } from '../piezas/AvisosCalendario'
 import { ESTADOS, contarJuegos, filtrar, noHaSalido, nombreEstado, ordenar, textoSalida } from '@shared/juegos'
 import type { Filtro, JuegoApuntado, Orden, PrecioClaves, PrecioSteam } from '@shared/tipos'
 import { Portada } from '../piezas/Portada'
@@ -88,6 +89,8 @@ export function Estanteria({
             ))}
           </nav>
         )}
+
+        {filtro === 'wishlist' && <AvisosCalendario />}
 
         {juegos && juegos.length === 0 && (
           <div className="vacio">

@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type {
   EntradaApunte,
   EstadoActualizacion,
+  EstadoCalendario,
   EstadoGgDeals,
   EstadoIgdb,
   JuegoApuntado,
@@ -59,6 +60,20 @@ const api = {
       ipcRenderer.on('actualizacion:cambio', envoltorio)
       return () => {
         ipcRenderer.removeListener('actualizacion:cambio', envoltorio)
+      }
+    }
+  },
+  calendario: {
+    estado: () => llamar<EstadoCalendario>('calendario:estado'),
+    conectar: () => llamar<EstadoCalendario>('calendario:conectar'),
+    cancelar: () => llamar<EstadoCalendario>('calendario:cancelar'),
+    sincronizar: () => llamar<EstadoCalendario>('calendario:sincronizar'),
+    desconectar: () => llamar<EstadoCalendario>('calendario:desconectar'),
+    alCambiar: (fn: (e: EstadoCalendario) => void) => {
+      const envoltorio = (_e: IpcRendererEvent, estado: EstadoCalendario): void => fn(estado)
+      ipcRenderer.on('calendario:cambio', envoltorio)
+      return () => {
+        ipcRenderer.removeListener('calendario:cambio', envoltorio)
       }
     }
   },

@@ -13,6 +13,14 @@ import {
 import { ErrorSteam, PreciosSteam } from './steam'
 import { ErrorGgDeals, PreciosClaves } from './ggdeals'
 import { estadoValido, noHaSalido } from '@shared/juegos'
+import {
+  cancelarConexion,
+  conectarCalendario,
+  sincronizarCalendario,
+  desconectarCalendario,
+  estadoCalendario,
+  pedirSincronizacion
+} from './calendario'
 import type { DatosJuego, EntradaApunte, EstadoGgDeals, EstadoIgdb, PrecioClaves, PrecioSteam, Resultado, Salida } from '@shared/tipos'
 
 interface Sobre<T> {
@@ -95,9 +103,14 @@ export function registrarIpc(estanteria: Estanteria, cifrador: Cifrador): Client
     if (steamId !== undefined && estanteria.steamGuardado([juego.igdbId]).get(juego.igdbId) === undefined) {
       estanteria.ponerSteam(juego.igdbId, steamId)
     }
+    pedirSincronizacion()
     return juego
   })
-  atender('juegos:quitar', (id: number) => estanteria.quitar(Number(id)))
+  atender('juegos:quitar', (id: number) => {
+    const quitado = estanteria.quitar(Number(id))
+    pedirSincronizacion()
+    return quitado
+  })
 
   // Las fechas de salida se mueven (retrasos): al abrir, se ponen al día las
   // de la wishlist que aún no han salido. Devuelve si ha cambiado alguna.
@@ -115,8 +128,15 @@ export function registrarIpc(estanteria: Estanteria, cifrador: Cifrador): Client
         cambio = true
       }
     }
+    if (cambio) pedirSincronizacion()
     return cambio
   })
+
+  atender('calendario:estado', () => estadoCalendario())
+  atender('calendario:conectar', () => conectarCalendario())
+  atender('calendario:cancelar', () => cancelarConexion())
+  atender('calendario:sincronizar', () => sincronizarCalendario())
+  atender('calendario:desconectar', () => desconectarCalendario())
 
   atender('igdb:estado', estado)
   atender('igdb:conectar', async (clientId: string, secret: string) => {
