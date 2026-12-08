@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ESTADOS, NOTA_MAX, noHaSalido, notaPedida, notaPermitida, textoJugado, textoSalida } from '@shared/juegos'
+import { ESTADOS, admiteComentario, NOTA_MAX, noHaSalido, notaPedida, notaPermitida, textoJugado, textoSalida } from '@shared/juegos'
 import type { Apunte, Estado, EstadoCuentaSteam, EstadoGgDeals, HorasJugadas, PrecioClaves, PrecioSteam, PrecioTienda } from '@shared/tipos'
 import { NOMBRE_TIENDA } from '@shared/tiendas'
 import type { FichaAbierta } from '../App'
@@ -139,7 +139,7 @@ export function Ficha({
     setOcupado(true)
     setError(null)
     try {
-      await window.gg.juegos.apuntar({ datos, estado, nota: notaFinal, comentario: estado === 'wishlist' ? '' : comentario })
+      await window.gg.juegos.apuntar({ datos, estado, nota: notaFinal, comentario: admiteComentario(estado) ? comentario : '' })
       onCerrar({ igdbId: datos.igdbId, apunte: { estado, nota: notaFinal } })
     } catch (e) {
       setError((e as Error).message)
@@ -203,10 +203,10 @@ export function Ficha({
                   <dd>{datos.estudios.join(', ')}</dd>
                 </>
               )}
-              {datos.plataformas.length > 0 && (
+              {datos.distribuidoras.length > 0 && (
                 <>
-                  <dt>SISTEMAS</dt>
-                  <dd>{datos.plataformas.join(', ')}</dd>
+                  <dt>{datos.distribuidoras.length > 1 ? 'DISTRIBUIDORAS' : 'DISTRIBUIDORA'}</dt>
+                  <dd>{datos.distribuidoras.join(', ')}</dd>
                 </>
               )}
               {conHoras && steam && horas?.tipo !== 'no-esta' && (
@@ -319,7 +319,7 @@ export function Ficha({
               </div>
             )}
 
-            {estado !== 'wishlist' && (
+            {admiteComentario(estado) && (
               <label className="comentario">
                 <span className="rotulo">COMENTARIO</span>
                 <textarea rows={3} value={comentario} placeholder="QUÉ TE HA PARECIDO_" onChange={(e) => setComentario(e.target.value)} />

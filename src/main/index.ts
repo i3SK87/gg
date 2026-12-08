@@ -1,3 +1,4 @@
+import { iniciarAbandono } from './abandono'
 import { app, BrowserWindow, protocol, safeStorage, shell } from 'electron'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -93,15 +94,17 @@ if (!app.requestSingleInstanceLock()) {
       })
     })
 
-    registrarIpc(estanteria, cifrador, () => {
+    const mostrarVentana = (): void => {
       if (!ventana) return crearVentana()
       if (ventana.isMinimized()) ventana.restore()
       ventana.show()
       ventana.focus()
-    })
+    }
+    registrarIpc(estanteria, cifrador, mostrarVentana)
     crearVentana()
     iniciarActualizaciones((e) => ventana?.webContents.send('actualizacion:cambio', e))
     iniciarCalendario(datos, estanteria, (e) => ventana?.webContents.send('calendario:cambio', e))
+    iniciarAbandono(estanteria, mostrarVentana, () => ventana?.webContents.send('juegos:cambio'))
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) crearVentana()

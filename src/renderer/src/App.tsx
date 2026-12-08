@@ -6,6 +6,7 @@ import type {
   EstadoGgDeals,
   EstadoIgdb,
   Filtro,
+  FiltroAnio,
   JuegoApuntado,
   Orden,
   PrecioClaves,
@@ -38,8 +39,15 @@ const BUSQUEDA_VACIA: EstadoBusqueda = { texto: '', resultados: null, error: nul
 export function App(): React.JSX.Element {
   const [pantalla, setPantalla] = useState<Pantalla>({ v: 'estanteria' })
   const [juegos, setJuegos] = useState<JuegoApuntado[] | null>(null)
-  const [orden, setOrden] = useState<Orden>('fecha-tarde')
-  const [filtro, setFiltro] = useState<Filtro>('todo')
+  const [orden, setOrden] = useState<Orden>('fecha')
+  // Se abre en EN PROCESO: lo que se está jugando.
+  const [filtro, setFiltro] = useState<Filtro>('pendiente')
+  const [anio, setAnio] = useState<FiltroAnio>('todos')
+  const cambiarFiltro = (f: Filtro): void => {
+    setFiltro(f)
+    // La valoración solo existe en COMPLETADO.
+    if (f !== 'completado') setOrden((o) => (o === 'valoracion-mas' || o === 'valoracion-menos' ? 'fecha' : o))
+  }
   const [precios, setPrecios] = useState<Record<number, PrecioSteam>>({})
   const [claves, setClaves] = useState<Record<number, PrecioClaves>>({})
   const [tiendas, setTiendas] = useState<Record<number, PrecioTienda[]>>({})
@@ -70,6 +78,9 @@ export function App(): React.JSX.Element {
     window.gg.ggdeals.estado().then(setGgdeals, () => setGgdeals({ configurado: false }))
     window.gg.cuentaSteam.estado().then(setCuentaSteam, () => setCuentaSteam({ configurado: false }))
   }, [recargar])
+
+  // Lo que pasa solo a DROP tras un mes EN PROCESO.
+  useEffect(() => window.gg.juegos.alCambiar(() => void recargar()), [recargar])
 
   // Precio de Steam de los de la wishlist. Si falla (sin internet, sin IGDB), la
   // rejilla sale sin precio; la ficha enseña el porqué.
@@ -164,11 +175,13 @@ export function App(): React.JSX.Element {
           juegos={juegos}
           orden={orden}
           filtro={filtro}
+          anio={anio}
           precios={precios}
           claves={claves}
           tiendas={tiendas}
           onOrden={setOrden}
-          onFiltro={setFiltro}
+          onFiltro={cambiarFiltro}
+          onAnio={setAnio}
           onBuscar={irABuscar}
           onAbrir={abrirApuntado}
         />

@@ -12,6 +12,7 @@ const CAMPOS = [
   'platforms.name',
   'platforms.abbreviation',
   'involved_companies.developer',
+  'involved_companies.publisher',
   'involved_companies.company.name',
   'release_dates.date',
   'release_dates.date_format',
@@ -89,6 +90,7 @@ interface FechaIgdb {
 }
 interface EmpresaIgdb {
   developer?: boolean
+  publisher?: boolean
   company?: { name?: string }
 }
 export interface JuegoIgdb {
@@ -171,6 +173,7 @@ export function interpretar(j: JuegoIgdb): DatosJuego {
     titulo: (j.name ?? '').trim() || `Juego ${j.id}`,
     anio,
     estudios: unicos((j.involved_companies ?? []).filter((c) => c.developer).map((c) => c.company?.name?.trim())),
+    distribuidoras: unicos((j.involved_companies ?? []).filter((c) => c.publisher).map((c) => c.company?.name?.trim())),
     plataformas: unicos((j.platforms ?? []).map(nombrePlataforma)),
     portadaId: j.cover?.image_id ?? null,
     salida: salidaDe(j.release_dates)

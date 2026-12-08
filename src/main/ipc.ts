@@ -82,6 +82,7 @@ function datosDe(x: unknown): DatosJuego {
     titulo: texto(d.titulo, 300).trim(),
     anio: typeof d.anio === 'number' && Number.isInteger(d.anio) ? d.anio : null,
     estudios: listaTextos(d.estudios),
+    distribuidoras: listaTextos(d.distribuidoras),
     plataformas: listaTextos(d.plataformas),
     portadaId: typeof d.portadaId === 'string' && /^[a-z0-9_]{1,64}$/i.test(d.portadaId) ? d.portadaId : null,
     salida: salidaDe(d.salida)
@@ -124,21 +125,34 @@ export function registrarIpc(estanteria: Estanteria, cifrador: Cifrador, mostrar
 
   // Las fechas de salida se mueven (retrasos): al abrir, se ponen al día las
   // de la wishlist que aún no han salido. Devuelve si ha cambiado alguna.
+  // También rellena la distribuidora de los apuntados antes de que GG la guardara.
   atender('juegos:refrescar-salidas', async (): Promise<boolean> => {
     const ids = estanteria
       .lista()
       .filter((j) => j.estado === 'wishlist' && (j.salida === null || noHaSalido(j.salida)))
       .map((j) => j.igdbId)
-    if (!ids.length || !leerCredenciales(estanteria, cifrador)) return false
+    const sinDistribuidora = estanteria.sinDistribuidora()
+    if ((!ids.length && !sinDistribuidora.length) || !leerCredenciales(estanteria, cifrador)) return false
     let cambio = false
-    for (const d of await igdb.porIds(ids)) {
+    let salidas = false
+    const pedidos = new Set([...ids, ...sinDistribuidora])
+    const recibidos = new Set<number>()
+    for (const d of await igdb.porIds([...pedidos])) {
+      recibidos.add(d.igdbId)
+      if (sinDistribuidora.includes(d.igdbId)) {
+        estanteria.ponerDistribuidoras(d.igdbId, d.distribuidoras)
+        cambio = true
+      }
+      if (!ids.includes(d.igdbId)) continue
       const antes = estanteria.obtener(d.igdbId)?.salida ?? null
       if (JSON.stringify(antes) !== JSON.stringify(d.salida)) {
         estanteria.ponerSalida(d.igdbId, d.salida)
-        cambio = true
+        cambio = salidas = true
       }
     }
-    if (cambio) pedirSincronizacion()
+    // Los que IGDB ya no tiene, sin distribuidora, para no preguntar cada vez.
+    for (const id of sinDistribuidora) if (!recibidos.has(id)) estanteria.ponerDistribuidoras(id, [])
+    if (salidas) pedirSincronizacion()
     return cambio
   })
 

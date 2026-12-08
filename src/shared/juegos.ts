@@ -1,4 +1,4 @@
-import type { DatosJuego, Estado, Filtro, JuegoApuntado, Orden, Salida } from './tipos'
+import type { DatosJuego, Estado, Filtro, FiltroAnio, JuegoApuntado, Orden, Salida } from './tipos'
 
 export const NOTA_MIN = 1
 export const NOTA_MAX = 5
@@ -28,6 +28,11 @@ export function nombreEstado(e: Estado): string {
 export function notaPedida(estado: Estado): 'obligatoria' | 'opcional' | 'ninguna' {
   // Solo se valora lo que se ha acabado.
   return estado === 'completado' ? 'obligatoria' : 'ninguna'
+}
+
+/** Solo se comenta lo acabado o abandonado: ni la wishlist ni lo que está EN PROCESO. */
+export function admiteComentario(estado: Estado): boolean {
+  return estado === 'completado' || estado === 'drop'
 }
 
 /** Si esa nota vale para ese estado. */
@@ -64,10 +69,8 @@ export function ordenar(juegos: readonly JuegoApuntado[], orden: Orden): JuegoAp
       return copia.sort(porNota(-1))
     case 'valoracion-menos':
       return copia.sort(porNota(1))
-    case 'fecha-tarde':
+    case 'fecha':
       return copia.sort(porFecha(-1))
-    case 'fecha-pronto':
-      return copia.sort(porFecha(1))
     case 'a-z':
       return copia.sort(porTitulo)
     case 'z-a':
@@ -92,6 +95,31 @@ export function porFechaDeSalida<T extends DatosJuego>(lista: readonly T[]): T[]
 
 export function filtrar(juegos: readonly JuegoApuntado[], filtro: Filtro): JuegoApuntado[] {
   return filtro === 'todo' ? [...juegos] : juegos.filter((j) => j.estado === filtro)
+}
+
+/** El año de salida de un juego, o null si aún no tiene fecha (TBA). */
+export function anioDeSalida(d: DatosJuego): number | null {
+  if (d.salida?.precision === 'tbd') return null
+  if (d.salida?.fecha) return Number(d.salida.fecha.slice(0, 4))
+  return d.anio
+}
+
+/** Los años que hay en una lista, para elegir: TBA arriba y luego del más nuevo al más viejo. */
+export function aniosDe(juegos: readonly DatosJuego[]): (number | 'tba')[] {
+  const anios = new Set<number>()
+  let tba = false
+  for (const j of juegos) {
+    const a = anioDeSalida(j)
+    if (a === null) tba = true
+    else anios.add(a)
+  }
+  return [...(tba ? (['tba'] as const) : []), ...[...anios].sort((a, b) => b - a)]
+}
+
+/** Los juegos de ese año de salida. */
+export function filtrarPorAnio<T extends DatosJuego>(juegos: readonly T[], anio: FiltroAnio): T[] {
+  if (anio === 'todos') return [...juegos]
+  return juegos.filter((j) => (anio === 'tba' ? anioDeSalida(j) === null : anioDeSalida(j) === anio))
 }
 
 /** «1 JUEGO», «38 JUEGOS». */

@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { EstadoCalendario } from '@shared/tipos'
 
-function avisos(n: number): string {
-  return n === 1 ? '1 ESTRENO' : `${n} ESTRENOS`
-}
-
 /**
  * La línea de los avisos de estreno en Google Calendar, encima de la wishlist.
- * Sin las credenciales de Google Cloud en la carpeta de datos, no pinta nada.
+ * Sin las credenciales de Google Cloud en la carpeta de datos, o ya conectado y
+ * al día, no pinta nada.
  */
 export function AvisosCalendario(): React.JSX.Element | null {
   const [estado, setEstado] = useState<EstadoCalendario | null>(null)
@@ -52,30 +49,13 @@ export function AvisosCalendario(): React.JSX.Element | null {
           </button>
         </div>
       )
-    case 'sincronizando':
-      return (
-        <div className="avisos" role="status">
-          <span>CALENDAR: SUBIENDO_</span>
-        </div>
-      )
-    case 'al-dia':
-      return (
-        <div className="avisos">
-          <span>CALENDAR: {avisos(estado.eventos)} CON AVISO A LAS 8:00</span>
-          <button type="button" className="boton" onClick={() => void window.gg.calendario.desconectar().then(setEstado)}>
-            DESCONECTAR
-          </button>
-        </div>
-      )
+    // Conectado y al día (o subiendo), no se dice nada: no hay nada que hacer.
     case 'error':
       return (
         <div className="avisos">
           <span className="aviso">CALENDAR: {estado.mensaje}</span>
           <button type="button" className="boton" onClick={() => void window.gg.calendario.sincronizar().then(setEstado)}>
             REINTENTAR
-          </button>
-          <button type="button" className="boton" onClick={() => void window.gg.calendario.desconectar().then(setEstado)}>
-            DESCONECTAR
           </button>
         </div>
       )

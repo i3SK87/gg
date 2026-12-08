@@ -1,23 +1,23 @@
 import { useMemo } from 'react'
 import { AvisosCalendario } from '../piezas/AvisosCalendario'
-import { ESTADOS, contarJuegos, filtrar, noHaSalido, nombreEstado, ordenar, textoSalida } from '@shared/juegos'
-import type { Filtro, JuegoApuntado, Orden, PrecioClaves, PrecioSteam, PrecioTienda } from '@shared/tipos'
+import { ESTADOS, aniosDe, contarJuegos, filtrar, filtrarPorAnio, noHaSalido, nombreEstado, ordenar, textoSalida } from '@shared/juegos'
+import type { Filtro, FiltroAnio, JuegoApuntado, Orden, PrecioClaves, PrecioSteam, PrecioTienda } from '@shared/tipos'
 import { Portada } from '../piezas/Portada'
 import { Rotulo } from '../piezas/Rotulo'
 import { Corazon } from '../piezas/Corazon'
+import { Desplegable } from '../piezas/Desplegable'
 import { Puntos } from '../piezas/Puntos'
 import { MasBaratoCorto } from '../piezas/Precio'
 import { Actualizacion } from '../piezas/Actualizacion'
 
-/** Cada botón ordena en dos sentidos: el primero al pulsarlo, y el otro si se vuelve a pulsar. */
+/**
+ * Los órdenes, aparte del de por defecto (por fecha, lo más nuevo arriba).
+ * Cada pulsación pasa al siguiente sentido, y la tercera vuelve al de por defecto.
+ */
 const ORDENES: [{ id: Orden; nombre: string }, { id: Orden; nombre: string }][] = [
   [
     { id: 'valoracion-mas', nombre: 'VALORACIÓN +' },
     { id: 'valoracion-menos', nombre: 'VALORACIÓN −' }
-  ],
-  [
-    { id: 'fecha-tarde', nombre: 'FECHA +' },
-    { id: 'fecha-pronto', nombre: 'FECHA −' }
   ],
   [
     { id: 'a-z', nombre: 'A-Z' },
@@ -31,17 +31,20 @@ export function Estanteria({
   juegos,
   orden,
   filtro,
+  anio,
   precios,
   claves,
   tiendas,
   onOrden,
   onFiltro,
+  onAnio,
   onBuscar,
   onAbrir
 }: {
   juegos: JuegoApuntado[] | null
   orden: Orden
   filtro: Filtro
+  anio: FiltroAnio
   /** Precio de Steam de los de la wishlist, por id de IGDB. */
   precios: Record<number, PrecioSteam>
   /** Precio más bajo en tiendas de claves de la wishlist, por id de IGDB. */
@@ -50,10 +53,17 @@ export function Estanteria({
   tiendas: Record<number, PrecioTienda[]>
   onOrden: (o: Orden) => void
   onFiltro: (f: Filtro) => void
+  onAnio: (a: FiltroAnio) => void
   onBuscar: () => void
   onAbrir: (j: JuegoApuntado) => void
 }): React.JSX.Element {
-  const visibles = useMemo(() => (juegos ? ordenar(filtrar(juegos, filtro), orden) : []), [juegos, filtro, orden])
+  const delEstado = useMemo(() => (juegos ? filtrar(juegos, filtro) : []), [juegos, filtro])
+  const anios = useMemo(() => aniosDe(delEstado), [delEstado])
+  // Si el año elegido no está en este filtro, se ven todos.
+  const anioReal: FiltroAnio = anio !== 'todos' && !anios.includes(anio) ? 'todos' : anio
+  const visibles = useMemo(() => ordenar(filtrarPorAnio(delEstado, anioReal), orden), [delEstado, anioReal, orden])
+  // VALORACIÓN, solo en COMPLETADO: lo único que se valora.
+  const ordenes = ORDENES.filter(([uno]) => filtro === 'completado' || uno.id !== 'valoracion-mas')
 
   return (
     <>
@@ -71,9 +81,21 @@ export function Estanteria({
       <main className="cuerpo">
         <div className="barra">
           <h1>INVENTARIO</h1>
-          {visibles.length > 1 && (
+          {delEstado.length > 1 && (
             <nav className="orden" aria-label="Orden">
-              {ORDENES.map(([uno, otro]) => {
+              {anios.length > 1 && (
+                <Desplegable<FiltroAnio>
+                  rotulo="FECHA"
+                  valor={anioReal}
+                  activo={anioReal !== 'todos'}
+                  opciones={[
+                    { id: 'todos', nombre: 'TODOS' },
+                    ...anios.map((a) => ({ id: a, nombre: a === 'tba' ? 'TBA' : String(a) }))
+                  ]}
+                  onElegir={onAnio}
+                />
+              )}
+              {ordenes.map(([uno, otro]) => {
                 const activo = orden === uno.id || orden === otro.id
                 return (
                   <button
@@ -81,7 +103,7 @@ export function Estanteria({
                     type="button"
                     className="boton"
                     aria-current={activo ? 'true' : undefined}
-                    onClick={() => onOrden(orden === uno.id ? otro.id : uno.id)}
+                    onClick={() => onOrden(orden === uno.id ? otro.id : orden === otro.id ? 'fecha' : uno.id)}
                   >
                     {orden === otro.id ? otro.nombre : uno.nombre}
                   </button>
@@ -129,7 +151,7 @@ export function Estanteria({
             {visibles.map((j) => (
               <button key={j.igdbId} type="button" className="juego" onClick={() => onAbrir(j)}>
                 <Portada id={j.portadaId} titulo={j.titulo}>
-                  {j.estado === 'wishlist' && <Corazon />}
+                  {j.estado === 'wishlist' && filtro !== 'wishlist' && <Corazon />}
                 </Portada>
                 <Rotulo texto={j.titulo} className="titulo" />
                 {j.nota !== null && <Puntos nota={j.nota} />}

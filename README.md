@@ -5,7 +5,12 @@ de 1 a 5 y un comentario. Los datos (año, estudio, sistemas, portada) vienen de
 [IGDB](https://www.igdb.com).
 
 - **Estados.** Cada juego está COMPLETADO, EN PROCESO, en DROP o en la WISHLIST.
-  Solo se valoran los completados. El inventario se filtra por estado.
+  Solo se valoran los completados, y solo se comenta lo completado o en DROP.
+  El inventario se abre en EN PROCESO y se filtra por estado y por año de
+  salida; VALORACIÓN ordena solo en COMPLETADO.
+- **Un mes EN PROCESO pasa a DROP.** El día 29 avisa con una notificación de
+  Windows («SE VA A DROPEAR…») y el 30 lo pasa, siempre con un día entre una
+  cosa y otra. Solo con GG abierta.
 - **Precios de la wishlist.** En la ficha, los de España en Steam, GOG,
   Microsoft Store (versión de PC) y la eShop de Nintendo; y, según
   [GG.deals](https://gg.deals), la tienda de claves más barata, solo con claves

@@ -896,3 +896,44 @@ textarea::placeholder {
   filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 3px rgba(255, 45, 85, 0.6));
   pointer-events: none;
 }
+
+/* Desplegable (el año de FECHA): la lista, debajo del botón. */
+.desplegable {
+  position: relative;
+}
+
+.desplegable-lista {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  min-width: 100%;
+  max-height: 320px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px 0;
+  list-style: none;
+  background: #0b0b0b;
+  border: 1px solid var(--gris);
+}
+
+.desplegable-lista button {
+  display: block;
+  width: 100%;
+  padding: 6px 18px;
+  border: none;
+  background: none;
+  color: var(--gris);
+  font: inherit;
+  font-size: 20px;
+  letter-spacing: 0.08em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.desplegable-lista button:hover,
+.desplegable-lista button:focus-visible,
+.desplegable-lista button.elegida {
+  color: #fff;
+  outline: none;
+}

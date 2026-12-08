@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
-import { estadoValido, hoy, noHaSalido, notaPermitida } from '@shared/juegos'
+import { admiteComentario, estadoValido, hoy, noHaSalido, notaPermitida } from '@shared/juegos'
 import type { Apunte, EntradaApunte, Estado, JuegoApuntado, Salida } from '@shared/tipos'
 
 /**
@@ -79,7 +79,13 @@ const MIGRACIONES: string[] = [
   `ALTER TABLE juegos ADD COLUMN visto_steam INTEGER;
    ALTER TABLE juegos ADD COLUMN visto_claves INTEGER;`,
   // 6: solo se valoran los completados; fuera las notas de los demás.
-  `UPDATE juegos SET nota = NULL WHERE estado <> 'completado';`
+  `UPDATE juegos SET nota = NULL WHERE estado <> 'completado';`,
+  // 7: la distribuidora (NULL: aún no se ha preguntado a IGDB).
+  `ALTER TABLE juegos ADD COLUMN distribuidoras TEXT;`,
+  // 8: desde cuándo está EN PROCESO y cuándo se avisó de que se va a dropear.
+  `ALTER TABLE juegos ADD COLUMN en_proceso_desde TEXT;
+   ALTER TABLE juegos ADD COLUMN aviso_drop TEXT;
+   UPDATE juegos SET en_proceso_desde = actualizado WHERE estado = 'pendiente';`
 ]
 
 interface Fila {
@@ -87,6 +93,7 @@ interface Fila {
   titulo: string
   anio: number | null
   estudios: string
+  distribuidoras: string | null
   plataformas: string
   portada_id: string | null
   estado: Estado
@@ -124,6 +131,7 @@ function aJuego(f: Fila): JuegoApuntado {
     titulo: f.titulo,
     anio: f.anio,
     estudios: lista(f.estudios),
+    distribuidoras: lista(f.distribuidoras ?? '[]'),
     plataformas: lista(f.plataformas),
     portadaId: f.portada_id,
     salida: leerSalida(f.salida),
@@ -214,6 +222,39 @@ export class Estanteria {
     this.db.prepare('UPDATE juegos SET visto_steam = ?, visto_claves = ? WHERE igdb_id = ?').run(p.steam, p.claves, igdbId)
   }
 
+  /** Lo que está EN PROCESO, con desde cuándo y si ya se avisó del drop. */
+  enProceso(): { igdbId: number; titulo: string; desde: string | null; avisado: string | null }[] {
+    const filas = this.db
+      .prepare("SELECT igdb_id, titulo, en_proceso_desde, aviso_drop FROM juegos WHERE estado = 'pendiente'")
+      .all() as unknown as { igdb_id: number; titulo: string; en_proceso_desde: string | null; aviso_drop: string | null }[]
+    return filas.map((f) => ({ igdbId: f.igdb_id, titulo: f.titulo, desde: f.en_proceso_desde, avisado: f.aviso_drop }))
+  }
+
+  ponerAvisoDrop(igdbId: number, ahora = new Date()): void {
+    this.db.prepare('UPDATE juegos SET aviso_drop = ? WHERE igdb_id = ?').run(ahora.toISOString(), igdbId)
+  }
+
+  /** Pasa a DROP un juego que sigue EN PROCESO. Devuelve si lo ha hecho. */
+  dropear(igdbId: number, ahora = new Date()): boolean {
+    return (
+      this.db
+        .prepare(
+          `UPDATE juegos SET estado = 'drop', nota = NULL, en_proceso_desde = NULL, aviso_drop = NULL, actualizado = ?
+           WHERE igdb_id = ? AND estado = 'pendiente'`
+        )
+        .run(ahora.toISOString(), igdbId).changes > 0
+    )
+  }
+
+  /** Los juegos de los que aún no se sabe la distribuidora. */
+  sinDistribuidora(): number[] {
+    return (this.db.prepare('SELECT igdb_id FROM juegos WHERE distribuidoras IS NULL').all() as unknown as { igdb_id: number }[]).map((f) => f.igdb_id)
+  }
+
+  ponerDistribuidoras(igdbId: number, distribuidoras: string[]): void {
+    this.db.prepare('UPDATE juegos SET distribuidoras = ? WHERE igdb_id = ?').run(JSON.stringify(distribuidoras), igdbId)
+  }
+
   /** Pone al día la fecha de salida (los retrasos), sin tocar nada más. */
   ponerSalida(igdbId: number, salida: Salida | null): void {
     this.db.prepare('UPDATE juegos SET salida = ? WHERE igdb_id = ?').run(salida ? JSON.stringify(salida) : null, igdbId)
@@ -245,10 +286,16 @@ export class Estanteria {
     const iso = ahora.toISOString()
     this.db
       .prepare(
-        `INSERT INTO juegos (igdb_id, titulo, anio, estudios, plataformas, portada_id, salida, estado, nota, comentario, apuntado, actualizado)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO juegos (igdb_id, titulo, anio, estudios, distribuidoras, plataformas, portada_id, salida, estado, nota, comentario, apuntado, actualizado, en_proceso_desde)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (igdb_id) DO UPDATE SET
+           -- Los días EN PROCESO cuentan desde que entró; editarlo sin cambiar de estado no los reinicia.
+           en_proceso_desde = CASE WHEN excluded.estado <> 'pendiente' THEN NULL
+                                   WHEN juegos.estado = 'pendiente' THEN juegos.en_proceso_desde
+                                   ELSE excluded.en_proceso_desde END,
+           aviso_drop = CASE WHEN excluded.estado = 'pendiente' AND juegos.estado = 'pendiente' THEN juegos.aviso_drop ELSE NULL END,
            titulo = excluded.titulo, anio = excluded.anio, estudios = excluded.estudios,
+           distribuidoras = COALESCE(excluded.distribuidoras, juegos.distribuidoras),
            plataformas = excluded.plataformas, portada_id = excluded.portada_id, salida = excluded.salida,
            estado = excluded.estado, nota = excluded.nota, comentario = excluded.comentario,
            actualizado = excluded.actualizado`
@@ -258,15 +305,18 @@ export class Estanteria {
         datos.titulo,
         datos.anio,
         JSON.stringify(datos.estudios),
+        // Vacía puede ser que aún no se sepa: no pisa lo que ya hubiera.
+        datos.distribuidoras.length ? JSON.stringify(datos.distribuidoras) : null,
         JSON.stringify(datos.plataformas),
         datos.portadaId,
         datos.salida ? JSON.stringify(datos.salida) : null,
         estado,
         nota,
-        // En la wishlist no se comenta.
-        estado === 'wishlist' ? '' : entrada.comentario.trim(),
+        // Ni en la wishlist ni EN PROCESO se comenta.
+        admiteComentario(estado) ? entrada.comentario.trim() : '',
         iso,
-        iso
+        iso,
+        estado === 'pendiente' ? iso : null
       )
     return this.obtener(datos.igdbId)!
   }

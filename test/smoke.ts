@@ -8,6 +8,7 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { HorasSteam, leerPerfil } from '../src/main/steamHoras'
+import { queToca, textoAvisoDrop } from '../src/shared/abandono'
 import { PreciosTiendas, enlaceDeTienda } from '../src/main/tiendas'
 import {
   dondeSeVende,
@@ -19,7 +20,7 @@ import {
   masBarato,
   mismoJuego
 } from '../src/shared/tiendas'
-import { contarJuegos, dinero, filtrar, hoy, textoJugado, noHaSalido, porFechaDeSalida, notaPermitida, notaValida, ordenar, textoSalida, urlPortada } from '../src/shared/juegos'
+import { aniosDe, filtrarPorAnio, contarJuegos, dinero, filtrar, hoy, textoJugado, noHaSalido, porFechaDeSalida, notaPermitida, notaValida, ordenar, textoSalida, urlPortada } from '../src/shared/juegos'
 import { esBajada, siguienteVisto, textoRebaja } from '../src/shared/rebajas'
 import { cambiosPendientes, eventosDeseados, idDeEvento } from '../src/shared/calendario'
 import { consultaBusqueda, consultaContiene, consultaPorId, juntarResultados, consultaSteam, interpretar, salidaDe, steamIdDe } from '../src/shared/igdb'
@@ -78,6 +79,7 @@ function juego(igdbId: number, titulo: string, extra: Partial<JuegoApuntado> = {
     titulo,
     anio: 2020,
     estudios: [],
+    distribuidoras: [],
     plataformas: [],
     portadaId: null,
     salida: null,
@@ -91,7 +93,7 @@ function juego(igdbId: number, titulo: string, extra: Partial<JuegoApuntado> = {
 }
 
 function datos(igdbId: number, titulo: string, extra: Partial<DatosJuego> = {}): DatosJuego {
-  return { igdbId, titulo, anio: 2019, estudios: ['Estudio'], plataformas: ['PC'], portadaId: 'co1abc', salida: null, ...extra }
+  return { igdbId, titulo, anio: 2019, estudios: ['Estudio'], distribuidoras: ['Distribuidora'], plataformas: ['PC'], portadaId: 'co1abc', salida: null, ...extra }
 }
 
 /** Un `fetch` falso que contesta por orden y apunta lo que se le pidió. */
@@ -127,8 +129,21 @@ async function principal(): Promise<void> {
   const titulos = (l: JuegoApuntado[]) => l.map((j) => j.titulo)
   igual(titulos(ordenar(lista, 'valoracion-mas')), ['Celeste', 'hades', 'Braid', 'Ábaco'], 'orden: valoración +, desempate por título')
   igual(titulos(ordenar(lista, 'valoracion-menos')), ['Ábaco', 'Braid', 'Celeste', 'hades'], 'orden: valoración −')
-  igual(titulos(ordenar(lista, 'fecha-tarde')), ['hades', 'Celeste', 'Braid', 'Ábaco'], 'orden: fecha tarde, sin fecha al final')
-  igual(titulos(ordenar(lista, 'fecha-pronto')), ['Braid', 'Celeste', 'hades', 'Ábaco'], 'orden: fecha pronto, sin fecha también al final')
+  igual(titulos(ordenar(lista, 'fecha')), ['hades', 'Celeste', 'Braid', 'Ábaco'], 'orden por defecto: fecha, lo más nuevo arriba y sin fecha al final')
+  {
+    const conFechas = [
+      juego(1, 'Viejo', { anio: 2018 }),
+      juego(2, 'Nuevo', { anio: 2026, salida: { fecha: '2026-05-01', precision: 'dia' } }),
+      juego(3, 'Sin fecha', { anio: null, salida: { fecha: null, precision: 'tbd' } }),
+      juego(4, 'Otro nuevo', { anio: 2026 })
+    ]
+    igual(aniosDe(conFechas), ['tba', 2026, 2018], 'años para elegir: TBA y del más nuevo al más viejo')
+    igual(
+      [titulos(filtrarPorAnio(conFechas, 2026)), titulos(filtrarPorAnio(conFechas, 'tba')), filtrarPorAnio(conFechas, 'todos').length],
+      [['Nuevo', 'Otro nuevo'], ['Sin fecha'], 4],
+      'filtro por año de salida'
+    )
+  }
   igual(titulos(ordenar(lista, 'a-z')), ['Ábaco', 'Braid', 'Celeste', 'hades'], 'orden: A-Z sin mirar tildes ni mayúsculas')
   igual(titulos(ordenar(lista, 'z-a')), ['hades', 'Celeste', 'Braid', 'Ábaco'], 'orden: Z-A')
   igual(lista[0].titulo, 'Celeste', 'ordenar no toca la lista original')
@@ -159,7 +174,7 @@ async function principal(): Promise<void> {
   // ── IGDB sin red ───────────────────────────────────────
   igual(
     consultaBusqueda('Hollow "Knight" \\ x\n'),
-    'search "Hollow \\"Knight\\" \\\\ x"; fields name,first_release_date,cover.image_id,platforms.name,platforms.abbreviation,involved_companies.developer,involved_companies.company.name,release_dates.date,release_dates.date_format,release_dates.platform.name; where version_parent = null & game_type = (0,8,9,10,11) & involved_companies.publisher = true & (total_rating_count > 0 | hypes > 0) & game_status != (6,7); limit 200;',
+    'search "Hollow \\"Knight\\" \\\\ x"; fields name,first_release_date,cover.image_id,platforms.name,platforms.abbreviation,involved_companies.developer,involved_companies.publisher,involved_companies.company.name,release_dates.date,release_dates.date_format,release_dates.platform.name; where version_parent = null & game_type = (0,8,9,10,11) & involved_companies.publisher = true & (total_rating_count > 0 | hypes > 0) & game_status != (6,7); limit 200;',
     'consulta de búsqueda con comillas y barras escapadas'
   )
   cierto(
@@ -544,7 +559,7 @@ async function principal(): Promise<void> {
       ],
       involved_companies: [
         { developer: true, company: { name: 'Team Cherry' } },
-        { developer: false, company: { name: 'Distribuidora' } },
+        { developer: false, publisher: true, company: { name: 'Distribuidora' } },
         { developer: true, company: { name: 'Team Cherry' } }
       ]
     }),
@@ -553,6 +568,7 @@ async function principal(): Promise<void> {
       titulo: 'Hollow Knight: Silksong',
       anio: 2025,
       estudios: ['Team Cherry'],
+      distribuidoras: ['Distribuidora'],
       plataformas: ['PC', 'Switch', 'PS5', 'Xbox Series', 'Algo raro'],
       portadaId: 'co9xyz',
       salida: null
@@ -561,7 +577,7 @@ async function principal(): Promise<void> {
   )
   igual(
     interpretar({ id: 9 }),
-    { igdbId: 9, titulo: 'Juego 9', anio: null, estudios: [], plataformas: [], portadaId: null, salida: null },
+    { igdbId: 9, titulo: 'Juego 9', anio: null, estudios: [], distribuidoras: [], plataformas: [], portadaId: null, salida: null },
     'interpretar un juego sin nada'
   )
 
@@ -591,7 +607,40 @@ async function principal(): Promise<void> {
   await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'wishlist', nota: 3, comentario: '' }), 'SOLO SE VALORAN', 'wishlist con nota, rechazado')
   await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'drop', nota: 2, comentario: '' }), 'SOLO SE VALORAN', 'drop con nota, rechazado')
   igual(e.apuntar({ datos: datos(12, 'Deseado'), estado: 'wishlist', nota: null, comentario: 'por qué' }).comentario, '', 'en la wishlist no se guarda comentario')
+  igual(e.apuntar({ datos: datos(12, 'Deseado'), estado: 'pendiente', nota: null, comentario: 'qué tal' }).comentario, '', 'EN PROCESO tampoco')
+  igual(e.apuntar({ datos: datos(12, 'Deseado'), estado: 'drop', nota: null, comentario: 'aburrido' }).comentario, 'aburrido', 'en DROP, sí')
   e.quitar(12)
+  {
+    // Un mes EN PROCESO: aviso el día 29 y DROP el 30.
+    const dia = (n: number) => new Date(Date.parse('2026-01-01T10:00:00Z') + n * 86_400_000)
+    const pendiente = { datos: datos(13, 'Largo'), estado: 'pendiente' as const, nota: null, comentario: '' }
+    e.apuntar(pendiente, dia(0))
+    const desde = () => e.enProceso().find((j) => j.igdbId === 13)
+    igual(desde()?.desde, dia(0).toISOString(), 'EN PROCESO: se apunta desde cuándo')
+    e.apuntar(pendiente, dia(10))
+    igual(desde()?.desde, dia(0).toISOString(), 'guardarlo otra vez EN PROCESO no reinicia los días')
+    e.ponerAvisoDrop(13, dia(29))
+    igual(desde()?.avisado, dia(29).toISOString(), 'se apunta el aviso')
+    igual([e.dropear(13, dia(30)), e.obtener(13)?.estado, e.dropear(13, dia(31))], [true, 'drop', false], 'pasa a DROP una vez')
+    e.apuntar(pendiente, dia(40))
+    igual([desde()?.desde, desde()?.avisado], [dia(40).toISOString(), null], 'al volver a EN PROCESO, los días empiezan de cero')
+    e.quitar(13)
+    igual(
+      [
+        queToca(dia(0).toISOString(), null, dia(28)),
+        queToca(dia(0).toISOString(), null, dia(29)),
+        queToca(dia(0).toISOString(), dia(29).toISOString(), dia(29.5)),
+        queToca(dia(0).toISOString(), dia(29).toISOString(), dia(30)),
+        queToca(dia(0).toISOString(), null, dia(45)),
+        queToca(dia(0).toISOString(), dia(45).toISOString(), dia(45.5)),
+        queToca(dia(0).toISOString(), dia(45).toISOString(), dia(46)),
+        queToca(null, null, dia(100))
+      ],
+      ['nada', 'avisar', 'nada', 'dropear', 'avisar', 'nada', 'dropear', 'nada'],
+      'aviso a los 29 días, DROP a los 30 y siempre un día entre aviso y DROP'
+    )
+    igual(textoAvisoDrop('Hades').titulo, 'SE VA A DROPEAR HADES', 'texto del aviso')
+  }
   await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'roto' as never, nota: null, comentario: '' }), 'ESTADO', 'estado raro, rechazado')
   await falla(() => e.apuntar({ datos: datos(0, 'X'), estado: 'completado', nota: 3, comentario: '' }), 'id de IGDB', 'id 0, rechazado')
 

@@ -17,7 +17,13 @@ export function MasBaratoCorto({
   // Sin precio en ninguna tienda (lo normal en lo que aún no tiene fecha), nada.
   if (!mejor) return null
   const descuento = mejor.inicial > mejor.final ? Math.round((1 - mejor.final / mejor.inicial) * 100) : 0
-  return <Rotulo className="precio-corto" texto={`${mejor.rotulo} ${dinero(mejor.final, mejor.moneda)}${descuento > 0 ? ` −${descuento}%` : ''}`} />
+  const base = `${mejor.rotulo} ${dinero(mejor.final, mejor.moneda)}`
+  return (
+    <Rotulo className="precio-corto" texto={descuento > 0 ? `${base} −${descuento}%` : base}>
+      {base}
+      {descuento > 0 && <span className="descuento"> −{descuento}%</span>}
+    </Rotulo>
+  )
 }
 
 /** El precio de una tienda oficial con el de antes tachado si hay rebaja, para la ficha. */

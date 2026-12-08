@@ -34,7 +34,15 @@ const api = {
     apuntar: (entrada: EntradaApunte) => llamar<JuegoApuntado>('juegos:apuntar', entrada),
     quitar: (id: number) => llamar<boolean>('juegos:quitar', id),
     /** Pone al día las fechas de salida de la wishlist. true si ha cambiado alguna. */
-    refrescarSalidas: () => llamar<boolean>('juegos:refrescar-salidas')
+    refrescarSalidas: () => llamar<boolean>('juegos:refrescar-salidas'),
+    /** Avisa cuando el inventario cambia solo (lo que pasa a DROP). Devuelve la función que deja de escuchar. */
+    alCambiar: (fn: () => void) => {
+      const envoltorio = (): void => fn()
+      ipcRenderer.on('juegos:cambio', envoltorio)
+      return () => {
+        ipcRenderer.removeListener('juegos:cambio', envoltorio)
+      }
+    }
   },
   igdb: {
     estado: () => llamar<EstadoIgdb>('igdb:estado'),

@@ -4,7 +4,17 @@ import { useLayoutEffect, useRef, useState } from 'react'
  * Un texto en una sola línea. Si no cabe, se desliza de un lado a otro, como
  * un rótulo, en vez de partirse en varias líneas.
  */
-export function Rotulo({ texto, className }: { texto: string; className?: string }): React.JSX.Element {
+export function Rotulo({
+  texto,
+  className,
+  children
+}: {
+  /** El texto, y el aviso al pasar el ratón. */
+  texto: string
+  className?: string
+  /** Si el texto lleva partes con otro estilo (la rebaja en blanco); si no, sale `texto`. */
+  children?: React.ReactNode
+}): React.JSX.Element {
   const caja = useRef<HTMLSpanElement>(null)
   const dentro = useRef<HTMLSpanElement>(null)
   const [sobra, setSobra] = useState(0)
@@ -30,7 +40,7 @@ export function Rotulo({ texto, className }: { texto: string; className?: string
             : undefined
         }
       >
-        {texto}
+        {children ?? texto}
       </span>
     </span>
   )

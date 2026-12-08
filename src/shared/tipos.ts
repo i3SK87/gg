@@ -7,6 +7,8 @@ export interface DatosJuego {
   anio: number | null
   /** Quién lo desarrolló (no quién lo distribuyó). */
   estudios: string[]
+  /** Quién lo distribuyó. */
+  distribuidoras: string[]
   plataformas: string[]
   /** El `image_id` de la portada en IGDB, o null si no tiene. */
   portadaId: string | null
@@ -74,8 +76,11 @@ export type PrecioSteam =
   | { tipo: 'sin-precio'; steamId: number }
   | { tipo: 'no-esta' }
 
-/** Cada orden, en sus dos sentidos. */
-export type Orden = 'valoracion-mas' | 'valoracion-menos' | 'fecha-tarde' | 'fecha-pronto' | 'a-z' | 'z-a'
+/** Por defecto, por fecha (lo más nuevo arriba); los demás, en sus dos sentidos. */
+export type Orden = 'fecha' | 'valoracion-mas' | 'valoracion-menos' | 'a-z' | 'z-a'
+
+/** El año de salida por el que se filtra: uno, los que aún no tienen fecha, o todos. */
+export type FiltroAnio = number | 'tba' | 'todos'
 
 export interface EstadoIgdb {
   /** Si hay identificador y secreto guardados. */
