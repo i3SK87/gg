@@ -191,12 +191,3 @@ export function masBarato(
   // En empate gana la primera: las tiendas oficiales antes que las de claves.
   return opciones.reduce<(typeof opciones)[number] | null>((a, b) => (a === null || b.final < a.final ? b : a), null)
 }
-
-/**
- * Si está en oferta: el precio más barato, el que sale en la tarjeta, está rebajado.
- * Si lo más barato es una clave (sin precio de antes), no cuenta.
- */
-export function enOferta(steam: PrecioSteam | undefined, claves: PrecioClaves | undefined, tiendas: PrecioTienda[] | undefined): boolean {
-  const mejor = masBarato(steam, claves, tiendas)
-  return mejor !== null && mejor.inicial > mejor.final
-}

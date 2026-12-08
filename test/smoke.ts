@@ -11,7 +11,6 @@ import { queToca, textoAvisoDrop } from '../src/shared/abandono'
 import { PreciosTiendas, enlaceDeTienda } from '../src/main/tiendas'
 import {
   dondeSeVende,
-  enOferta,
   elegirGog,
   elegirNintendo,
   leerPreciosGog,
@@ -356,24 +355,6 @@ async function principal(): Promise<void> {
     const de = (x: { igdbId: number }) => precio[x.igdbId]
     igual(ordenar(lista, 'precio-menos', de).map((x) => x.titulo), ['Barato', 'Medio', 'Caro', 'Sin precio'], 'precio −: lo más barato primero, sin precio al final')
     igual(ordenar(lista, 'precio-mas', de).map((x) => x.titulo), ['Caro', 'Medio', 'Barato', 'Sin precio'], 'precio +: lo más caro primero, sin precio al final')
-  }
-
-  // ── En oferta ──────────────────────────────────────────
-  {
-    const steam = (final: number, inicial: number) => ({ tipo: 'precio' as const, steamId: 1, moneda: 'EUR', final, inicial, descuento: Math.round((1 - final / inicial) * 100) })
-    const gog = (final: number, inicial: number) => [{ tienda: 'gog' as const, final, inicial, moneda: 'EUR', url: '' }]
-    const clave = (actual: number) => ({ tipo: 'precio' as const, actual, moneda: 'EUR', url: '' })
-    igual(
-      [
-        enOferta(steam(1999, 3999), undefined, []),
-        enOferta(steam(3999, 3999), undefined, gog(1500, 2000)),
-        enOferta(steam(3999, 3999), clave(900), gog(1500, 2000)),
-        enOferta(steam(3999, 3999), undefined, gog(2000, 2000)),
-        enOferta({ tipo: 'no-esta' }, undefined, undefined)
-      ],
-      [true, true, false, false, false],
-      'en oferta: lo más barato está rebajado; una clave más barata, no'
-    )
   }
 
   // ── Rebajas ────────────────────────────────────────────

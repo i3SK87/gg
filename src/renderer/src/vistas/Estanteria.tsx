@@ -8,7 +8,7 @@ import { Corazon } from '../piezas/Corazon'
 import { Desplegable } from '../piezas/Desplegable'
 import { Puntos } from '../piezas/Puntos'
 import { MasBaratoCorto } from '../piezas/Precio'
-import { enOferta, masBarato } from '@shared/tiendas'
+import { masBarato } from '@shared/tiendas'
 import { Actualizacion } from '../piezas/Actualizacion'
 
 /**
@@ -40,14 +40,12 @@ export function Estanteria({
   orden,
   filtro,
   anio,
-  ofertas,
   precios,
   claves,
   tiendas,
   onOrden,
   onFiltro,
   onAnio,
-  onOfertas,
   onBuscar,
   onAbrir
 }: {
@@ -55,8 +53,6 @@ export function Estanteria({
   orden: Orden
   filtro: Filtro
   anio: FiltroAnio
-  /** En WISHLIST, solo lo rebajado. */
-  ofertas: boolean
   /** Precio de Steam de los de la wishlist, por id de IGDB. */
   precios: Record<number, PrecioSteam>
   /** Precio más bajo en tiendas de claves de la wishlist, por id de IGDB. */
@@ -66,26 +62,17 @@ export function Estanteria({
   onOrden: (o: Orden) => void
   onFiltro: (f: Filtro) => void
   onAnio: (a: FiltroAnio) => void
-  onOfertas: (o: boolean) => void
   onBuscar: () => void
   onAbrir: (j: JuegoApuntado) => void
 }): React.JSX.Element {
   const delEstado = useMemo(() => (juegos ? filtrar(juegos, filtro) : []), [juegos, filtro])
-  // EN OFERTA: en la wishlist, lo que sale rebajado en su tarjeta.
-  const soloOfertas = ofertas && filtro === 'wishlist'
-  const enLista = useMemo(
-    () => (soloOfertas ? delEstado.filter((j) => enOferta(precios[j.igdbId], claves[j.igdbId], tiendas[j.igdbId])) : delEstado),
-    [soloOfertas, delEstado, precios, claves, tiendas]
-  )
-  // Lo que aún espera precio, para no decir «nada en oferta» antes de saberlo.
-  const mirandoOfertas = soloOfertas && delEstado.some((j) => !precios[j.igdbId] || !tiendas[j.igdbId])
-  const anios = useMemo(() => aniosDe(enLista), [enLista])
+  const anios = useMemo(() => aniosDe(delEstado), [delEstado])
   // Si el año elegido no está en este filtro, se ven todos.
   const anioReal: FiltroAnio = anio !== 'todos' && !anios.includes(anio) ? 'todos' : anio
   const visibles = useMemo(
     () =>
-      ordenar(filtrarPorAnio(enLista, anioReal), orden, (j) => masBarato(precios[j.igdbId], claves[j.igdbId], tiendas[j.igdbId])?.final ?? null),
-    [enLista, anioReal, orden, precios, claves, tiendas]
+      ordenar(filtrarPorAnio(delEstado, anioReal), orden, (j) => masBarato(precios[j.igdbId], claves[j.igdbId], tiendas[j.igdbId])?.final ?? null),
+    [delEstado, anioReal, orden, precios, claves, tiendas]
   )
   // VALORACIÓN, solo en COMPLETADO y DROP (lo único que se valora); PRECIO, solo en WISHLIST.
   const ordenes = ORDENES.filter(([uno]) =>
@@ -136,11 +123,6 @@ export function Estanteria({
                   </button>
                 )
               })}
-              {filtro === 'wishlist' && (
-                <button type="button" className="boton" aria-current={ofertas ? 'true' : undefined} onClick={() => onOfertas(!ofertas)}>
-                  EN OFERTA
-                </button>
-              )}
             </nav>
           )}
         </div>
@@ -174,7 +156,7 @@ export function Estanteria({
 
         {juegos && juegos.length > 0 && visibles.length === 0 && filtro !== 'todo' && (
           <div className="vacio">
-            <span>{soloOfertas ? (mirandoOfertas ? 'MIRANDO PRECIOS_' : 'NADA EN OFERTA.') : `NADA EN ${nombreEstado(filtro)}.`}</span>
+            <span>NADA EN {nombreEstado(filtro)}.</span>
           </div>
         )}
 
