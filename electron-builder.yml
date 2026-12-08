@@ -1,0 +1,38 @@
+appId: com.gg.desktop
+productName: GG
+directories:
+  buildResources: resources
+  output: release
+files:
+  - out/**
+  - '!out/test/**'
+  - package.json
+  # El icono lo necesita la ventana en tiempo de ejecución.
+  - resources/icon.ico
+  - resources/icon.png
+win:
+  # No hay certificado: no se comprueba firma, sí el sha512 contra el «latest.yml».
+  verifyUpdateCodeSignature: false
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: ${productName}-${version}-portable.${ext}
+nsis:
+  artifactName: ${productName}-${version}-Setup.${ext}
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: GG
+  installerLanguages: [es_ES]
+  language: 1034
+  # La estantería vive en %APPDATA%\GG y desinstalar no se la lleva.
+  deleteAppDataOnUninstall: false
+# De dónde saca GG las versiones nuevas, como BONK y CLAC: las releases del
+# repo, que es público y no pide token. Es también lo que hace que la
+# compilación escriba el «latest.yml» con el que compara el actualizador.
+publish:
+  provider: github
+  owner: i3SK87
+  repo: gg

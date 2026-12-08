@@ -1,0 +1,96 @@
+import { consultaBusqueda, interpretar, type JuegoIgdb } from '@shared/igdb'
+import type { DatosJuego } from '@shared/tipos'
+
+/**
+ * La conversación con IGDB. Pide un token de aplicación a Twitch con el
+ * identificador y el secreto, lo guarda en memoria mientras vale y con él
+ * consulta la API. Es lo único de GG que sale a internet, junto con las
+ * portadas.
+ */
+
+export interface Credenciales {
+  clientId: string
+  secret: string
+}
+
+type Pedir = typeof fetch
+
+const URL_TOKEN = 'https://id.twitch.tv/oauth2/token'
+const URL_JUEGOS = 'https://api.igdb.com/v4/games'
+
+export class ErrorIgdb extends Error {}
+
+export class ClienteIgdb {
+  private token: { valor: string; caduca: number; de: string } | null = null
+
+  constructor(
+    private credenciales: () => Credenciales | null,
+    private pedir: Pedir = fetch
+  ) {}
+
+  /** Olvida el token: al cambiar las credenciales, o si IGDB lo rechaza. */
+  olvidar(): void {
+    this.token = null
+  }
+
+  private async pedirToken(c: Credenciales): Promise<string> {
+    const cuerpo = new URLSearchParams({ client_id: c.clientId, client_secret: c.secret, grant_type: 'client_credentials' })
+    let r: Response
+    try {
+      r = await this.pedir(URL_TOKEN, { method: 'POST', body: cuerpo })
+    } catch {
+      throw new ErrorIgdb('SIN CONEXIÓN CON TWITCH. MIRA QUE HAYA INTERNET.')
+    }
+    if (r.status === 400 || r.status === 401 || r.status === 403) {
+      throw new ErrorIgdb('TWITCH NO ACEPTA ESE IDENTIFICADOR Y SECRETO.')
+    }
+    if (!r.ok) throw new ErrorIgdb(`TWITCH HA FALLADO (${r.status}). PRUEBA DENTRO DE UN RATO.`)
+    const datos = (await r.json()) as { access_token?: string; expires_in?: number }
+    if (!datos.access_token) throw new ErrorIgdb('TWITCH NO HA DEVUELTO TOKEN.')
+    // Se renueva un minuto antes de que caduque.
+    this.token = { valor: datos.access_token, caduca: Date.now() + ((datos.expires_in ?? 3600) - 60) * 1000, de: c.clientId }
+    return datos.access_token
+  }
+
+  private async tokenVigente(c: Credenciales): Promise<string> {
+    if (this.token && this.token.de === c.clientId && this.token.caduca > Date.now()) return this.token.valor
+    return this.pedirToken(c)
+  }
+
+  /** Comprueba unas credenciales antes de guardarlas. */
+  async probar(c: Credenciales): Promise<void> {
+    this.olvidar()
+    await this.pedirToken(c)
+  }
+
+  private async consultar(cuerpo: string, reintento = true): Promise<JuegoIgdb[]> {
+    const c = this.credenciales()
+    if (!c) throw new ErrorIgdb('FALTA CONECTAR CON IGDB.')
+    const token = await this.tokenVigente(c)
+    let r: Response
+    try {
+      r = await this.pedir(URL_JUEGOS, {
+        method: 'POST',
+        headers: { 'Client-ID': c.clientId, Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        body: cuerpo
+      })
+    } catch {
+      throw new ErrorIgdb('SIN CONEXIÓN CON IGDB. MIRA QUE HAYA INTERNET.')
+    }
+    if (r.status === 401 && reintento) {
+      // El token ha caducado antes de tiempo o lo han revocado: uno nuevo y otra vez.
+      this.olvidar()
+      return this.consultar(cuerpo, false)
+    }
+    if (r.status === 429) throw new ErrorIgdb('DEMASIADAS BÚSQUEDAS SEGUIDAS. ESPERA UN SEGUNDO.')
+    if (!r.ok) throw new ErrorIgdb(`IGDB HA FALLADO (${r.status}). PRUEBA DENTRO DE UN RATO.`)
+    const datos = (await r.json()) as unknown
+    return Array.isArray(datos) ? (datos as JuegoIgdb[]) : []
+  }
+
+  async buscar(texto: string): Promise<DatosJuego[]> {
+    if (!texto.trim()) return []
+    const juegos = await this.consultar(consultaBusqueda(texto))
+    return juegos.map(interpretar)
+  }
+}
