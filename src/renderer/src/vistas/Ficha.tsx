@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ESTADOS, admiteComentario, NOTA_MAX, noHaSalido, notaPedida, notaPermitida, textoSalida } from '@shared/juegos'
+import { COMENTARIO_MAX, ESTADOS, admiteComentario, NOTA_MAX, noHaSalido, notaPedida, notaPermitida, textoSalida } from '@shared/juegos'
 import type { Apunte, Estado, PrecioClaves, PrecioSteam, PrecioTienda } from '@shared/tipos'
 import { NOMBRE_TIENDA } from '@shared/tiendas'
 import type { FichaAbierta } from '../App'
@@ -258,7 +258,7 @@ export function Ficha({
             {admiteComentario(estado) && (
               <label className="comentario">
                 <span className="rotulo">COMENTARIO</span>
-                <textarea rows={3} value={comentario} placeholder="QUÉ TE HA PARECIDO_" onChange={(e) => setComentario(e.target.value)} />
+                <textarea rows={3} maxLength={COMENTARIO_MAX} value={comentario} placeholder="QUÉ TE HA PARECIDO_" onChange={(e) => setComentario(e.target.value)} />
               </label>
             )}
 

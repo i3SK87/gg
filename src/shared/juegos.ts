@@ -3,6 +3,9 @@ import type { DatosJuego, Estado, Filtro, FiltroAnio, JuegoApuntado, Orden, Sali
 export const NOTA_MIN = 1
 export const NOTA_MAX = 5
 
+/** Lo que ocupa el comentario más largo que había al ponerlo (08/12/2026). */
+export const COMENTARIO_MAX = 68
+
 /** Una nota válida es un entero del 1 al 5. */
 export function notaValida(nota: unknown): nota is number {
   return typeof nota === 'number' && Number.isInteger(nota) && nota >= NOTA_MIN && nota <= NOTA_MAX

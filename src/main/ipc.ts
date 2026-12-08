@@ -14,7 +14,7 @@ import { ErrorSteam, PreciosSteam } from './steam'
 import { ErrorInstant, PreciosInstant, type JuegoParaIg } from './instantGaming'
 import { esUrlIg } from '@shared/instantGaming'
 import { iniciarRebajas } from './rebajas'
-import { estadoValido, noHaSalido } from '@shared/juegos'
+import { COMENTARIO_MAX, estadoValido, noHaSalido } from '@shared/juegos'
 import {
   cancelarConexion,
   conectarCalendario,
@@ -106,7 +106,7 @@ export function registrarIpc(
       datos: datosDe(entrada?.datos),
       estado: estadoValido(entrada?.estado) ? entrada.estado : ('' as never),
       nota: entrada?.nota === null || entrada?.nota === undefined ? null : Number(entrada.nota),
-      comentario: texto(entrada?.comentario, 20000)
+      comentario: texto(entrada?.comentario, COMENTARIO_MAX)
     })
     // Si ya se miró su precio desde la búsqueda, el número de Steam se queda guardado.
     const steamId = steamEnMemoria.get(juego.igdbId)
