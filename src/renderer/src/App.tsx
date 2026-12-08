@@ -1,9 +1,21 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Apunte, DatosJuego, EstadoIgdb, Filtro, JuegoApuntado, Orden, PrecioSteam, Resultado } from '@shared/tipos'
+import type {
+  Apunte,
+  DatosJuego,
+  EstadoGgDeals,
+  EstadoIgdb,
+  Filtro,
+  JuegoApuntado,
+  Orden,
+  PrecioClaves,
+  PrecioSteam,
+  Resultado
+} from '@shared/tipos'
 import { Estanteria } from './vistas/Estanteria'
 import { Buscar, type EstadoBusqueda } from './vistas/Buscar'
 import { Ficha } from './vistas/Ficha'
 import { Conectar } from './vistas/Conectar'
+import { ConectarGgDeals } from './vistas/ConectarGgDeals'
 
 /** Una ficha abierta: el juego, si ya estaba apuntado, y a dónde se vuelve. */
 export interface FichaAbierta {
@@ -26,6 +38,10 @@ export function App(): React.JSX.Element {
   const [orden, setOrden] = useState<Orden>('recientes')
   const [filtro, setFiltro] = useState<Filtro>('todo')
   const [precios, setPrecios] = useState<Record<number, PrecioSteam>>({})
+  const [claves, setClaves] = useState<Record<number, PrecioClaves>>({})
+  const [ggdeals, setGgdeals] = useState<EstadoGgDeals | null>(null)
+  /** La pantalla de GG.deals se abre encima de la ficha, que sigue montada debajo. */
+  const [conectandoGgDeals, setConectandoGgDeals] = useState(false)
   const [igdb, setIgdb] = useState<EstadoIgdb | null>(null)
   const [busqueda, setBusqueda] = useState<EstadoBusqueda>(BUSQUEDA_VACIA)
   const [fallo, setFallo] = useState<string | null>(null)
@@ -40,7 +56,13 @@ export function App(): React.JSX.Element {
 
   useEffect(() => {
     void recargar()
+    // Si se ha movido alguna fecha de salida de la wishlist, se vuelve a cargar.
+    window.gg.juegos.refrescarSalidas().then(
+      (cambio) => cambio && void recargar(),
+      () => {}
+    )
     window.gg.igdb.estado().then(setIgdb, (e: Error) => setFallo(e.message))
+    window.gg.ggdeals.estado().then(setGgdeals, () => setGgdeals({ configurado: false }))
   }, [recargar])
 
   // Precio de Steam de los de la wishlist. Si falla (sin internet, sin IGDB), la
@@ -57,6 +79,21 @@ export function App(): React.JSX.Element {
       vivo = false
     }
   }, [juegos, precios])
+
+  // Lo mismo en tiendas de claves, si GG.deals está conectado.
+  useEffect(() => {
+    if (!ggdeals?.configurado) return
+    const ids = (juegos ?? []).filter((j) => j.estado === 'wishlist' && !claves[j.igdbId]).map((j) => j.igdbId)
+    if (!ids.length) return
+    let vivo = true
+    window.gg.precios.claves(ids).then(
+      (r) => vivo && setClaves((p) => ({ ...p, ...r })),
+      () => {}
+    )
+    return () => {
+      vivo = false
+    }
+  }, [juegos, claves, ggdeals])
 
   // Al volver de una ficha, los resultados tienen que enseñar el apunte nuevo.
   const marcarEnBusqueda = useCallback((igdbId: number, apunte: Apunte | null) => {
@@ -108,6 +145,7 @@ export function App(): React.JSX.Element {
           orden={orden}
           filtro={filtro}
           precios={precios}
+          claves={claves}
           onOrden={setOrden}
           onFiltro={setFiltro}
           onBuscar={irABuscar}
@@ -124,11 +162,25 @@ export function App(): React.JSX.Element {
         />
       )}
       {pantalla.v === 'ficha' && (
+        <div hidden={conectandoGgDeals}>
         <Ficha
           key={pantalla.ficha.datos.igdbId}
           ficha={pantalla.ficha}
+          ggdeals={ggdeals}
+          pausada={conectandoGgDeals}
+          onConectarGgDeals={() => setConectandoGgDeals(true)}
           onCerrar={(cambio) => cerrarFicha(pantalla.ficha, cambio)}
           onInicio={() => setPantalla({ v: 'estanteria' })}
+        />
+        </div>
+      )}
+      {pantalla.v === 'ficha' && conectandoGgDeals && (
+        <ConectarGgDeals
+          onConectado={(e) => {
+            setGgdeals(e)
+            setConectandoGgDeals(false)
+          }}
+          onCerrar={() => setConectandoGgDeals(false)}
         />
       )}
       {pantalla.v === 'conectar' && (

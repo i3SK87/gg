@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { ESTADOS, NOTA_MAX, notaPedida, notaPermitida } from '@shared/juegos'
-import type { Apunte, Estado, PrecioSteam } from '@shared/tipos'
+import { ESTADOS, NOTA_MAX, noHaSalido, notaPedida, notaPermitida, textoSalida } from '@shared/juegos'
+import type { Apunte, Estado, EstadoGgDeals, PrecioClaves, PrecioSteam } from '@shared/tipos'
 import type { FichaAbierta } from '../App'
 import { Portada } from '../piezas/Portada'
 import { ElegirNota } from '../piezas/Puntos'
-import { PrecioLargo } from '../piezas/Precio'
+import { ClavesLargo, PrecioLargo } from '../piezas/Precio'
 
 /** El precio de Steam de un juego, pedido al abrir la ficha en la wishlist. */
 function usePrecioSteam(igdbId: number, activo: boolean): { precio: PrecioSteam | undefined; error: string | null } {
@@ -24,18 +24,47 @@ function usePrecioSteam(igdbId: number, activo: boolean): { precio: PrecioSteam 
   return { precio, error }
 }
 
+/** El precio en tiendas de claves, si GG.deals está conectado. */
+function usePrecioClaves(igdbId: number, activo: boolean): { precio: PrecioClaves | undefined; error: string | null } {
+  const [precio, setPrecio] = useState<PrecioClaves | undefined>(undefined)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    if (!activo || precio) return
+    let vivo = true
+    setError(null)
+    window.gg.precios.claves([igdbId]).then(
+      (r) => vivo && setPrecio(r[igdbId]),
+      (e: Error) => vivo && setError(e.message)
+    )
+    return () => {
+      vivo = false
+    }
+  }, [igdbId, activo, precio])
+  return { precio, error }
+}
+
 export function Ficha({
   ficha,
+  ggdeals,
+  pausada = false,
   onCerrar,
-  onInicio
+  onInicio,
+  onConectarGgDeals
 }: {
   ficha: FichaAbierta
+  ggdeals: EstadoGgDeals | null
+  /** Tapada por otra pantalla: no atiende a Escape. */
+  pausada?: boolean
+  onConectarGgDeals: () => void
   /** Con `cambio` si se guardó o se quitó algo; `apunte` null si se quitó. */
   onCerrar: (cambio?: { igdbId: number; apunte: Apunte | null }) => void
   onInicio: () => void
 }): React.JSX.Element {
   const { datos, apuntado } = ficha
-  const [estado, setEstado] = useState<Estado>(apuntado?.estado ?? 'completado')
+  // Un juego que no ha salido solo puede ir a la wishlist.
+  const sinSalir = noHaSalido(datos.salida)
+  const estados = sinSalir ? ESTADOS.filter((e) => e.id === 'wishlist') : ESTADOS
+  const [estado, setEstado] = useState<Estado>(sinSalir ? 'wishlist' : (apuntado?.estado ?? 'completado'))
   const [nota, setNota] = useState<number | null>(apuntado?.nota ?? null)
   const [comentario, setComentario] = useState(apuntado?.comentario ?? '')
   const [ocupado, setOcupado] = useState(false)
@@ -48,14 +77,16 @@ export function Ficha({
   const notaFinal = pedida === 'ninguna' ? null : nota
   const valida = notaPermitida(estado, notaFinal)
   const { precio, error: errorPrecio } = usePrecioSteam(datos.igdbId, estado === 'wishlist')
+  const { precio: claves, error: errorClaves } = usePrecioClaves(datos.igdbId, estado === 'wishlist' && !!ggdeals?.configurado)
 
   useEffect(() => {
+    if (pausada) return
     const alPulsar = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') onCerrar()
     }
     window.addEventListener('keydown', alPulsar)
     return () => window.removeEventListener('keydown', alPulsar)
-  }, [onCerrar])
+  }, [onCerrar, pausada])
 
   const guardar = async (): Promise<void> => {
     if (!valida) return
@@ -107,11 +138,18 @@ export function Ficha({
           <div>
             <h1>{datos.titulo}</h1>
             <dl>
-              {datos.anio !== null && (
+              {sinSalir && datos.salida ? (
                 <>
-                  <dt>AÑO</dt>
-                  <dd>{datos.anio}</dd>
+                  <dt>SALE</dt>
+                  <dd>{textoSalida(datos.salida)}</dd>
                 </>
+              ) : (
+                datos.anio !== null && (
+                  <>
+                    <dt>AÑO</dt>
+                    <dd>{datos.anio}</dd>
+                  </>
+                )
               )}
               {datos.estudios.length > 0 && (
                 <>
@@ -132,7 +170,7 @@ export function Ficha({
             <div className="linea">
               <span className="rotulo-corto">ESTADO</span>
               <div className="estados" role="group" aria-label="Estado">
-                {ESTADOS.map((e) => (
+                {estados.map((e) => (
                   <button
                     key={e.id}
                     type="button"
@@ -172,6 +210,26 @@ export function Ficha({
                     <button type="button" className="boton aparte" onClick={() => abrir(() => window.gg.abrirSteam(precio.steamId))}>
                       VER EN STEAM
                     </button>
+                  )}
+                </div>
+                <div className="linea">
+                  <span className="rotulo-tienda">CLAVES (ES)</span>
+                  {ggdeals?.configurado ? (
+                    <>
+                      <ClavesLargo precio={claves} error={errorClaves} />
+                      {claves && claves.tipo !== 'no-esta' && (
+                        <button type="button" className="boton aparte" onClick={() => abrir(() => window.gg.abrirGgDeals(claves.url))}>
+                          VER EN GG.DEALS
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <span className="precio-nota">SIN CONECTAR</span>
+                      <button type="button" className="boton aparte" onClick={onConectarGgDeals}>
+                        CONECTAR GG.DEALS
+                      </button>
+                    </>
                   )}
                 </div>
                 <div className="linea">

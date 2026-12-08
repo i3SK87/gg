@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
-import { ESTADOS, contarJuegos, filtrar, nombreEstado, ordenar } from '@shared/juegos'
-import type { Filtro, JuegoApuntado, Orden, PrecioSteam } from '@shared/tipos'
+import { ESTADOS, contarJuegos, filtrar, noHaSalido, nombreEstado, ordenar, textoSalida } from '@shared/juegos'
+import type { Filtro, JuegoApuntado, Orden, PrecioClaves, PrecioSteam } from '@shared/tipos'
 import { Portada } from '../piezas/Portada'
 import { Puntos } from '../piezas/Puntos'
-import { PrecioCorto } from '../piezas/Precio'
+import { ClavesCorto, PrecioCorto } from '../piezas/Precio'
 import { Actualizacion } from '../piezas/Actualizacion'
 
 const ORDENES: { id: Orden; nombre: string }[] = [
@@ -20,6 +20,7 @@ export function Estanteria({
   orden,
   filtro,
   precios,
+  claves,
   onOrden,
   onFiltro,
   onBuscar,
@@ -30,6 +31,8 @@ export function Estanteria({
   filtro: Filtro
   /** Precio de Steam de los de la wishlist, por id de IGDB. */
   precios: Record<number, PrecioSteam>
+  /** Precio más bajo en tiendas de claves de la wishlist, por id de IGDB. */
+  claves: Record<number, PrecioClaves>
   onOrden: (o: Orden) => void
   onFiltro: (f: Filtro) => void
   onBuscar: () => void
@@ -109,7 +112,9 @@ export function Estanteria({
                 <span className="titulo">{j.titulo}</span>
                 {j.nota !== null && <Puntos nota={j.nota} />}
                 {filtro === 'todo' && j.estado !== 'completado' && <span className="marca">{nombreEstado(j.estado)}</span>}
+                {j.salida && noHaSalido(j.salida) && <span className="marca">SALE {textoSalida(j.salida)}</span>}
                 {j.estado === 'wishlist' && <PrecioCorto precio={precios[j.igdbId]} />}
+                {j.estado === 'wishlist' && <ClavesCorto precio={claves[j.igdbId]} />}
               </button>
             ))}
           </div>

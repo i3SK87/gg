@@ -10,6 +10,18 @@ export interface DatosJuego {
   plataformas: string[]
   /** El `image_id` de la portada en IGDB, o null si no tiene. */
   portadaId: string | null
+  /** Cuándo sale (o salió) en PC o Switch 2; null si IGDB no da fechas. */
+  salida: Salida | null
+}
+
+/**
+ * Una fecha de salida con la precisión que da IGDB. `fecha` es AAAA-MM-DD
+ * (para mes, trimestre o año, el día que pone IGDB, que suele ser el último
+ * del periodo); null si no hay fecha («TBD»).
+ */
+export interface Salida {
+  fecha: string | null
+  precision: 'dia' | 'mes' | 't1' | 't2' | 't3' | 't4' | 'anio' | 'tbd'
 }
 
 /** En qué punto está un juego. */
@@ -77,4 +89,22 @@ export interface EstadoActualizacion {
   /** De 0 a 100 mientras se descarga. */
   porcentaje: number
   mensaje: string | null
+}
+
+/**
+ * El precio más bajo en tiendas de claves (G2A, Instant Gaming, Gamivo…)
+ * según GG.deals, solo con claves que se activan en España (región `es`:
+ * EU y GLOBAL). Céntimos.
+ * - precio: hay ofertas; el precio es el de la más barata.
+ * - sin-ofertas: GG.deals tiene el juego, pero ninguna tienda de claves lo vende.
+ * - no-esta: no está en Steam, o GG.deals no lo tiene.
+ */
+export type PrecioClaves =
+  | { tipo: 'precio'; actual: number; moneda: string; url: string }
+  | { tipo: 'sin-ofertas'; url: string }
+  | { tipo: 'no-esta' }
+
+export interface EstadoGgDeals {
+  /** Si hay clave guardada. */
+  configurado: boolean
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { nombreEstado } from '@shared/juegos'
+import { noHaSalido, nombreEstado, textoSalida } from '@shared/juegos'
 import type { Resultado } from '@shared/tipos'
 import { Portada } from '../piezas/Portada'
 import { Puntos } from '../piezas/Puntos'
@@ -16,7 +16,8 @@ export interface EstadoBusqueda {
 const ESPERA_MS = 350
 
 function meta(r: Resultado): string {
-  return [r.anio ?? null, r.estudios[0] ?? null].filter((x) => x !== null).join(' / ')
+  const cuando = r.salida && noHaSalido(r.salida) ? `SALE ${textoSalida(r.salida)}` : (r.anio ?? null)
+  return [cuando, r.estudios[0] ?? null].filter((x) => x !== null).join(' / ')
 }
 
 export function Buscar({

@@ -34,3 +34,20 @@ export function guardarCredenciales(e: Estanteria, c: Cifrador, cred: Credencial
 export function clientIdGuardado(e: Estanteria): string {
   return e.ajuste(CLAVE_ID) ?? ''
 }
+
+/** La clave de la API de GG.deals, cifrada igual que el secreto de Twitch. */
+const CLAVE_GGDEALS = 'ggdeals.clave'
+
+export function leerClaveGgDeals(e: Estanteria, c: Cifrador): string | null {
+  const cifrado = e.ajuste(CLAVE_GGDEALS)
+  if (!cifrado) return null
+  try {
+    return c.descifrar(cifrado) || null
+  } catch {
+    return null
+  }
+}
+
+export function guardarClaveGgDeals(e: Estanteria, c: Cifrador, clave: string | null): void {
+  e.ponerAjuste(CLAVE_GGDEALS, clave ? c.cifrar(clave) : null)
+}

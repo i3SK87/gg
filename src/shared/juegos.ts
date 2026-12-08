@@ -1,4 +1,4 @@
-import type { Estado, Filtro, JuegoApuntado, Orden } from './tipos'
+import type { DatosJuego, Estado, Filtro, JuegoApuntado, Orden, Salida } from './tipos'
 
 export const NOTA_MIN = 1
 export const NOTA_MAX = 5
@@ -66,6 +66,16 @@ export function ordenar(juegos: readonly JuegoApuntado[], orden: Orden): JuegoAp
   }
 }
 
+/**
+ * Los resultados de búsqueda, del más nuevo al más viejo. Los que aún no
+ * tienen fecha («TBD») van arriba, y los que IGDB no fecha, al final.
+ */
+export function porFechaDeSalida<T extends DatosJuego>(lista: readonly T[]): T[] {
+  const clave = (d: DatosJuego): string =>
+    d.salida?.precision === 'tbd' ? '9999-99-99' : (d.salida?.fecha ?? (d.anio !== null ? `${d.anio}-12-31` : '0000-00-00'))
+  return [...lista].sort((a, b) => clave(b).localeCompare(clave(a)) || comparar(a.titulo, b.titulo))
+}
+
 export function filtrar(juegos: readonly JuegoApuntado[], filtro: Filtro): JuegoApuntado[] {
   return filtro === 'todo' ? [...juegos] : juegos.filter((j) => j.estado === filtro)
 }
@@ -73,6 +83,37 @@ export function filtrar(juegos: readonly JuegoApuntado[], filtro: Filtro): Juego
 /** «1 JUEGO», «38 JUEGOS». */
 export function contarJuegos(n: number): string {
   return n === 1 ? '1 JUEGO' : `${n} JUEGOS`
+}
+
+/** Hoy en AAAA-MM-DD, en hora local. */
+export function hoy(ahora = new Date()): string {
+  const d = new Date(ahora.getTime() - ahora.getTimezoneOffset() * 60000)
+  return d.toISOString().slice(0, 10)
+}
+
+/** Si un juego aún no ha salido: fecha posterior a hoy, o sin fecha («TBD»). */
+export function noHaSalido(salida: Salida | null | undefined, diaDeHoy = hoy()): boolean {
+  if (!salida) return false
+  if (salida.precision === 'tbd') return true
+  return salida.fecha !== null && salida.fecha > diaDeHoy
+}
+
+const MESES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC']
+
+/** «19 NOV 2026», «NOV 2026», «T3 2027», «2028», «SIN FECHA». */
+export function textoSalida(s: Salida): string {
+  if (s.precision === 'tbd' || !s.fecha) return 'SIN FECHA'
+  const [a, m, d] = s.fecha.split('-').map(Number)
+  switch (s.precision) {
+    case 'dia':
+      return `${d} ${MESES[m - 1]} ${a}`
+    case 'mes':
+      return `${MESES[m - 1]} ${a}`
+    case 'anio':
+      return String(a)
+    default:
+      return `${s.precision.toUpperCase()} ${a}`
+  }
 }
 
 /** «24,50 €», a partir de céntimos. */

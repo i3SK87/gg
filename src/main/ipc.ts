@@ -2,10 +2,18 @@ import { ipcMain, shell } from 'electron'
 import type { Estanteria } from './estanteria'
 import { descargarActualizacion, estadoActualizacion, instalarActualizacion } from './actualizaciones'
 import { ClienteIgdb, ErrorIgdb } from './igdbRed'
-import { clientIdGuardado, guardarCredenciales, leerCredenciales, type Cifrador } from './credenciales'
+import {
+  clientIdGuardado,
+  guardarClaveGgDeals,
+  guardarCredenciales,
+  leerClaveGgDeals,
+  leerCredenciales,
+  type Cifrador
+} from './credenciales'
 import { ErrorSteam, PreciosSteam } from './steam'
-import { estadoValido } from '@shared/juegos'
-import type { DatosJuego, EntradaApunte, EstadoIgdb, PrecioSteam, Resultado } from '@shared/tipos'
+import { ErrorGgDeals, PreciosClaves } from './ggdeals'
+import { estadoValido, noHaSalido } from '@shared/juegos'
+import type { DatosJuego, EntradaApunte, EstadoGgDeals, EstadoIgdb, PrecioClaves, PrecioSteam, Resultado, Salida } from '@shared/tipos'
 
 interface Sobre<T> {
   ok: boolean
@@ -20,17 +28,30 @@ function atender<A extends unknown[], T>(canal: string, fn: (...args: A) => T | 
       return { ok: true, data: await fn(...(args as A)) }
     } catch (e) {
       const mensaje = e instanceof ErrorIgdb || e instanceof Error ? e.message : String(e)
-      if (!(e instanceof ErrorIgdb || e instanceof ErrorSteam)) console.error(`[${canal}]`, e)
+      if (!(e instanceof ErrorIgdb || e instanceof ErrorSteam || e instanceof ErrorGgDeals)) console.error(`[${canal}]`, e)
       return { ok: false, error: mensaje }
     }
   })
 }
 
 /** Solo se abren fuera las páginas que la propia app enlaza. */
-const ENLACES_PERMITIDOS = new Set(['https://dev.twitch.tv/console/apps', 'https://api-docs.igdb.com/#account-creation'])
+const ENLACES_PERMITIDOS = new Set([
+  'https://dev.twitch.tv/console/apps',
+  'https://api-docs.igdb.com/#account-creation',
+  'https://gg.deals/settings/'
+])
 
 function texto(x: unknown, maximo: number): string {
   return typeof x === 'string' ? x.slice(0, maximo) : ''
+}
+
+const PRECISIONES = new Set(['dia', 'mes', 't1', 't2', 't3', 't4', 'anio', 'tbd'])
+
+function salidaDe(x: unknown): Salida | null {
+  const s = x as Partial<Salida> | null
+  if (!s || typeof s !== 'object' || !PRECISIONES.has(String(s.precision))) return null
+  const fecha = typeof s.fecha === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.fecha) ? s.fecha : null
+  return { fecha, precision: s.precision as Salida['precision'] }
 }
 
 /** Lo que llega de la ventana se revisa: viene de fuera del proceso principal. */
@@ -44,7 +65,8 @@ function datosDe(x: unknown): DatosJuego {
     anio: typeof d.anio === 'number' && Number.isInteger(d.anio) ? d.anio : null,
     estudios: listaTextos(d.estudios),
     plataformas: listaTextos(d.plataformas),
-    portadaId: typeof d.portadaId === 'string' && /^[a-z0-9_]{1,64}$/i.test(d.portadaId) ? d.portadaId : null
+    portadaId: typeof d.portadaId === 'string' && /^[a-z0-9_]{1,64}$/i.test(d.portadaId) ? d.portadaId : null,
+    salida: salidaDe(d.salida)
   }
 }
 
@@ -52,6 +74,7 @@ export function registrarIpc(estanteria: Estanteria, cifrador: Cifrador): Client
   const igdb = new ClienteIgdb(() => leerCredenciales(estanteria, cifrador))
   const steam = new PreciosSteam()
   const steamEnMemoria = new Map<number, number | null>()
+  const claves = new PreciosClaves(() => leerClaveGgDeals(estanteria, cifrador))
 
   const estado = (): EstadoIgdb => ({
     configurado: leerCredenciales(estanteria, cifrador) !== null,
@@ -76,6 +99,25 @@ export function registrarIpc(estanteria: Estanteria, cifrador: Cifrador): Client
   })
   atender('juegos:quitar', (id: number) => estanteria.quitar(Number(id)))
 
+  // Las fechas de salida se mueven (retrasos): al abrir, se ponen al día las
+  // de la wishlist que aún no han salido. Devuelve si ha cambiado alguna.
+  atender('juegos:refrescar-salidas', async (): Promise<boolean> => {
+    const ids = estanteria
+      .lista()
+      .filter((j) => j.estado === 'wishlist' && (j.salida === null || noHaSalido(j.salida)))
+      .map((j) => j.igdbId)
+    if (!ids.length || !leerCredenciales(estanteria, cifrador)) return false
+    let cambio = false
+    for (const d of await igdb.porIds(ids)) {
+      const antes = estanteria.obtener(d.igdbId)?.salida ?? null
+      if (JSON.stringify(antes) !== JSON.stringify(d.salida)) {
+        estanteria.ponerSalida(d.igdbId, d.salida)
+        cambio = true
+      }
+    }
+    return cambio
+  })
+
   atender('igdb:estado', estado)
   atender('igdb:conectar', async (clientId: string, secret: string) => {
     const c = { clientId: texto(clientId, 200).trim(), secret: texto(secret, 200).trim() }
@@ -95,10 +137,12 @@ export function registrarIpc(estanteria: Estanteria, cifrador: Cifrador): Client
     return juegos.map((j) => ({ ...j, apunte: apuntes.get(j.igdbId) ?? null }))
   })
 
-  // Precios de Steam por id de IGDB. El número de Steam se pregunta a IGDB la
-  // primera vez y se guarda: en la base si el juego está apuntado, y en
-  // memoria si no (una ficha abierta desde la búsqueda).
-  atender('precios:steam', async (ids: number[]): Promise<Record<number, PrecioSteam>> => {
+  /**
+   * El número de Steam de cada juego (por id de IGDB), null si no está. Se
+   * pregunta a IGDB la primera vez y se guarda: en la base si el juego está
+   * apuntado, y en memoria si no (una ficha abierta desde la búsqueda).
+   */
+  const numerosSteam = async (ids: unknown): Promise<[number, number | null][]> => {
     const limpios = [...new Set((Array.isArray(ids) ? ids : []).map(Number))].filter((n) => Number.isInteger(n) && n > 0).slice(0, 500)
     const guardado = estanteria.steamGuardado(limpios)
     const steamDe = (id: number): number | null | undefined => guardado.get(id) ?? steamEnMemoria.get(id)
@@ -109,11 +153,41 @@ export function registrarIpc(estanteria: Estanteria, cifrador: Cifrador): Client
         steamEnMemoria.set(id, steamId)
       }
     }
-    const conSteam = limpios.map((id) => [id, steamDe(id) ?? null] as const)
-    const precios = await steam.de(conSteam.flatMap(([, s]) => (s === null ? [] : [s])))
+    return limpios.map((id) => [id, steamDe(id) ?? null])
+  }
+  const conNumero = (pares: [number, number | null][]): number[] => pares.flatMap(([, s]) => (s === null ? [] : [s]))
+
+  atender('precios:steam', async (ids: number[]): Promise<Record<number, PrecioSteam>> => {
+    const pares = await numerosSteam(ids)
+    const precios = await steam.de(conNumero(pares))
     const fuera: Record<number, PrecioSteam> = {}
-    for (const [id, s] of conSteam) fuera[id] = s === null ? { tipo: 'no-esta' } : (precios.get(s) ?? { tipo: 'sin-precio', steamId: s })
+    for (const [id, s] of pares) fuera[id] = s === null ? { tipo: 'no-esta' } : (precios.get(s) ?? { tipo: 'sin-precio', steamId: s })
     return fuera
+  })
+
+  // Tiendas de claves, vía GG.deals: también van por número de Steam.
+  atender('precios:claves', async (ids: number[]): Promise<Record<number, PrecioClaves>> => {
+    const pares = await numerosSteam(ids)
+    const precios = await claves.de(conNumero(pares))
+    const fuera: Record<number, PrecioClaves> = {}
+    for (const [id, s] of pares) fuera[id] = s === null ? { tipo: 'no-esta' } : (precios.get(s) ?? { tipo: 'no-esta' })
+    return fuera
+  })
+
+  const estadoGgDeals = (): EstadoGgDeals => ({ configurado: leerClaveGgDeals(estanteria, cifrador) !== null })
+  atender('ggdeals:estado', estadoGgDeals)
+  atender('ggdeals:conectar', async (clave: string) => {
+    const limpia = texto(clave, 200).trim()
+    if (!limpia) throw new Error('FALTA LA CLAVE.')
+    await claves.probar(limpia)
+    guardarClaveGgDeals(estanteria, cifrador, limpia)
+    claves.olvidar()
+    return estadoGgDeals()
+  })
+  atender('ggdeals:desconectar', () => {
+    guardarClaveGgDeals(estanteria, cifrador, null)
+    claves.olvidar()
+    return estadoGgDeals()
   })
 
   atender('actualizacion:estado', () => estadoActualizacion())
@@ -128,6 +202,11 @@ export function registrarIpc(estanteria: Estanteria, cifrador: Cifrador): Client
     const id = Number(steamId)
     if (!Number.isInteger(id) || id <= 0) throw new Error('ENLACE NO PERMITIDO.')
     await shell.openExternal(`https://store.steampowered.com/app/${id}/`)
+  })
+  atender('enlace:ggdeals', async (url: string) => {
+    const u = texto(url, 300)
+    if (!/^https:\/\/gg\.deals\/[a-z0-9/_-]+$/i.test(u)) throw new Error('ENLACE NO PERMITIDO.')
+    await shell.openExternal(u)
   })
   // Instant Gaming no deja leer su búsqueda desde fuera: se abre con el título.
   atender('enlace:instant', async (titulo: string) => {

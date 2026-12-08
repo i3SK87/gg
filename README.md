@@ -6,8 +6,15 @@ de 1 a 5 y un comentario. Los datos (año, estudio, sistemas, portada) vienen de
 
 - **Estados.** Cada juego está COMPLETADO (con nota), PENDIENTE o en DROP (nota
   opcional), o en la WISHLIST (sin nota). El inventario se filtra por estado.
-- **Precios de la wishlist.** El de Steam España, leído de su tienda. Instant
-  Gaming no deja leer su búsqueda desde fuera: GG abre su búsqueda con el título.
+- **Precios de la wishlist.** El de Steam España, leído de su tienda, y el más
+  bajo de las tiendas de claves según [GG.deals](https://gg.deals), solo con
+  claves que se activan en España (EU y GLOBAL). GG.deals pide una clave de su
+  API, gratis, que se guarda cifrada como la de Twitch. Para Instant Gaming, un
+  botón abre su búsqueda con el título.
+- **Búsqueda.** Solo juegos oficiales (con distribuidora y con votos o
+  expectación en IGDB), sin DLC, expansiones ni mods, del más nuevo al más viejo.
+- **Juegos sin salir.** Muestran su fecha (la primera en PC o Switch 2) y solo
+  pueden ir a la wishlist. Al abrir GG se ponen al día las fechas de la wishlist.
 
 - **Local.** El inventario vive en `%APPDATA%\GG\gg.db` (SQLite) y las portadas
   de tus juegos en `%APPDATA%\GG\portadas`, así que se ve igual sin internet.

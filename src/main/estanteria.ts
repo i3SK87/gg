@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
-import { estadoValido, notaPermitida } from '@shared/juegos'
-import type { Apunte, EntradaApunte, Estado, JuegoApuntado } from '@shared/tipos'
+import { estadoValido, hoy, noHaSalido, notaPermitida } from '@shared/juegos'
+import type { Apunte, EntradaApunte, Estado, JuegoApuntado, Salida } from '@shared/tipos'
 
 /**
  * El inventario en SQLite (`node:sqlite`, sin nada nativo que compilar). No
@@ -72,7 +72,9 @@ const MIGRACIONES: string[] = [
             nota, comentario, apuntado, actualizado, steam_id, steam_mirado
      FROM juegos;
    DROP TABLE juegos;
-   ALTER TABLE juegos_3 RENAME TO juegos;`
+   ALTER TABLE juegos_3 RENAME TO juegos;`,
+  // 4: la fecha de salida, en JSON ({ fecha, precision }), para los que no han salido.
+  `ALTER TABLE juegos ADD COLUMN salida TEXT;`
 ]
 
 interface Fila {
@@ -89,6 +91,7 @@ interface Fila {
   actualizado: string
   steam_id: number | null
   steam_mirado: number
+  salida: string | null
 }
 
 function lista(json: string): string[] {
@@ -100,6 +103,16 @@ function lista(json: string): string[] {
   }
 }
 
+function leerSalida(json: string | null): Salida | null {
+  if (!json) return null
+  try {
+    const s = JSON.parse(json) as Salida
+    return s && typeof s.precision === 'string' ? { fecha: typeof s.fecha === 'string' ? s.fecha : null, precision: s.precision } : null
+  } catch {
+    return null
+  }
+}
+
 function aJuego(f: Fila): JuegoApuntado {
   return {
     igdbId: f.igdb_id,
@@ -108,6 +121,7 @@ function aJuego(f: Fila): JuegoApuntado {
     estudios: lista(f.estudios),
     plataformas: lista(f.plataformas),
     portadaId: f.portada_id,
+    salida: leerSalida(f.salida),
     estado: f.estado,
     nota: f.nota,
     comentario: f.comentario,
@@ -180,6 +194,11 @@ export class Estanteria {
     return fuera
   }
 
+  /** Pone al día la fecha de salida (los retrasos), sin tocar nada más. */
+  ponerSalida(igdbId: number, salida: Salida | null): void {
+    this.db.prepare('UPDATE juegos SET salida = ? WHERE igdb_id = ?').run(salida ? JSON.stringify(salida) : null, igdbId)
+  }
+
   /** Apunta lo que IGDB dice del juego en Steam, para no volver a preguntar. */
   ponerSteam(igdbId: number, steamId: number | null): void {
     this.db.prepare('UPDATE juegos SET steam_id = ?, steam_mirado = 1 WHERE igdb_id = ?').run(steamId, igdbId)
@@ -202,14 +221,17 @@ export class Estanteria {
       )
     }
     if (!Number.isInteger(datos.igdbId) || datos.igdbId <= 0) throw new Error('Ese juego no tiene un id de IGDB válido.')
+    if (estado !== 'wishlist' && noHaSalido(datos.salida, hoy(ahora))) {
+      throw new Error('UN JUEGO QUE NO HA SALIDO SOLO PUEDE IR A LA WISHLIST.')
+    }
     const iso = ahora.toISOString()
     this.db
       .prepare(
-        `INSERT INTO juegos (igdb_id, titulo, anio, estudios, plataformas, portada_id, estado, nota, comentario, apuntado, actualizado)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO juegos (igdb_id, titulo, anio, estudios, plataformas, portada_id, salida, estado, nota, comentario, apuntado, actualizado)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (igdb_id) DO UPDATE SET
            titulo = excluded.titulo, anio = excluded.anio, estudios = excluded.estudios,
-           plataformas = excluded.plataformas, portada_id = excluded.portada_id,
+           plataformas = excluded.plataformas, portada_id = excluded.portada_id, salida = excluded.salida,
            estado = excluded.estado, nota = excluded.nota, comentario = excluded.comentario,
            actualizado = excluded.actualizado`
       )
@@ -220,6 +242,7 @@ export class Estanteria {
         JSON.stringify(datos.estudios),
         JSON.stringify(datos.plataformas),
         datos.portadaId,
+        datos.salida ? JSON.stringify(datos.salida) : null,
         estado,
         nota,
         entrada.comentario.trim(),

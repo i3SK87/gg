@@ -217,15 +217,22 @@ textarea {
   position: relative;
 }
 
+/* La proporción de las portadas que sirve IGDB (528 × 704, 3:4; su documentación
+   dice 264 × 374, pero no es lo que llega). La imagen entra entera, sin
+   recortes: si alguna trae otra proporción, sobra fondo, no falta portada. */
 .portada img,
 .portada .sin-portada {
   display: block;
   width: 100%;
-  aspect-ratio: 2 / 3;
-  object-fit: cover;
+  aspect-ratio: 3 / 4;
+  object-fit: contain;
   background: #1a1a1a;
   filter: grayscale(1) contrast(1.08) brightness(0.82);
   transition: filter 260ms var(--suave);
+}
+
+.portada img {
+  background: transparent;
 }
 
 .portada .sin-portada {
@@ -333,7 +340,8 @@ textarea {
   color: var(--gris);
 }
 
-.juego .marca + .precio-corto {
+.juego .marca + .precio-corto,
+.juego .precio-corto + .precio-corto {
   margin-top: -6px;
 }
 

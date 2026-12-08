@@ -1,4 +1,4 @@
-import type { DatosJuego } from './tipos'
+import type { DatosJuego, Salida } from './tipos'
 
 /**
  * La parte de IGDB que no necesita red: montar la consulta y leer la
@@ -12,8 +12,24 @@ const CAMPOS = [
   'platforms.name',
   'platforms.abbreviation',
   'involved_companies.developer',
-  'involved_companies.company.name'
+  'involved_companies.company.name',
+  'release_dates.date',
+  'release_dates.date_format',
+  'release_dates.platform.name'
 ].join(',')
+
+/**
+ * Los tipos de juego que salen al buscar: juego, remake, remaster, edición
+ * ampliada y port. Fuera DLC, expansiones, lotes, mods, episodios y packs.
+ */
+const TIPOS_JUEGO = '0,8,9,10,11'
+
+/**
+ * Solo juegos oficiales. IGDB no tiene esa marca: se pide que el juego tenga
+ * distribuidora y, además, votos o expectación. Así se van los juegos de fans,
+ * las demakes y los hacks, que casi nunca cumplen las dos cosas.
+ */
+const OFICIAL = 'involved_companies.publisher = true & (total_rating_count > 0 | hypes > 0)'
 
 /** Escapa lo que va entre comillas en el lenguaje de consultas de IGDB (Apicalypse). */
 function entreComillas(texto: string): string {
@@ -25,9 +41,9 @@ function entreComillas(texto: string): string {
  * (ediciones «GOTY», remasterizaciones marcadas como versión), para que no
  * salga el mismo juego cinco veces.
  */
-export function consultaBusqueda(texto: string, limite = 20): string {
+export function consultaBusqueda(texto: string, limite = 30): string {
   const limpio = texto.replace(/[\r\n]+/g, ' ').trim()
-  return `search ${entreComillas(limpio)}; fields ${CAMPOS}; where version_parent = null; limit ${limite};`
+  return `search ${entreComillas(limpio)}; fields ${CAMPOS}; where version_parent = null & game_type = (${TIPOS_JUEGO}) & ${OFICIAL}; limit ${limite};`
 }
 
 /** La consulta de un juego concreto, para refrescar sus datos. */
@@ -38,6 +54,12 @@ export function consultaPorId(ids: number[]): string {
 interface PlataformaIgdb {
   name?: string
   abbreviation?: string
+}
+interface FechaIgdb {
+  date?: number
+  /** 0 día, 1 mes, 2 año, 3–6 trimestre 1–4, 7 sin fecha. */
+  date_format?: number
+  platform?: { name?: string }
 }
 interface EmpresaIgdb {
   developer?: boolean
@@ -50,6 +72,7 @@ export interface JuegoIgdb {
   cover?: { image_id?: string }
   platforms?: PlataformaIgdb[]
   involved_companies?: EmpresaIgdb[]
+  release_dates?: FechaIgdb[]
 }
 
 /**
@@ -91,6 +114,29 @@ function unicos(lista: (string | null | undefined)[]): string[] {
   return fuera
 }
 
+/** Las plataformas en las que juega: su fecha manda sobre la de las demás. */
+const SUS_PLATAFORMAS = new Set(['PC (Microsoft Windows)', 'Nintendo Switch 2'])
+
+const PRECISIONES: Salida['precision'][] = ['dia', 'mes', 'anio', 't1', 't2', 't3', 't4', 'tbd']
+
+/**
+ * La fecha de salida: la primera en PC o Switch 2 y, si no sale en ninguna,
+ * la primera en cualquier plataforma. Sin fechas con día, mes o año, «TBD».
+ */
+export function salidaDe(fechas: FechaIgdb[] | undefined): Salida | null {
+  const todas = fechas ?? []
+  if (!todas.length) return null
+  const suyas = todas.filter((f) => SUS_PLATAFORMAS.has(f.platform?.name ?? ''))
+  const lista = suyas.length ? suyas : todas
+  const conFecha = lista.filter((f) => typeof f.date === 'number' && f.date_format !== 7)
+  if (!conFecha.length) return { fecha: null, precision: 'tbd' }
+  const primera = conFecha.reduce((a, b) => (b.date! < a.date! ? b : a))
+  return {
+    fecha: new Date(primera.date! * 1000).toISOString().slice(0, 10),
+    precision: PRECISIONES[primera.date_format ?? 0] ?? 'dia'
+  }
+}
+
 /** Pasa un juego de IGDB a lo que GG guarda. */
 export function interpretar(j: JuegoIgdb): DatosJuego {
   const anio = typeof j.first_release_date === 'number' ? new Date(j.first_release_date * 1000).getUTCFullYear() : null
@@ -100,7 +146,8 @@ export function interpretar(j: JuegoIgdb): DatosJuego {
     anio,
     estudios: unicos((j.involved_companies ?? []).filter((c) => c.developer).map((c) => c.company?.name?.trim())),
     plataformas: unicos((j.platforms ?? []).map(nombrePlataforma)),
-    portadaId: j.cover?.image_id ?? null
+    portadaId: j.cover?.image_id ?? null,
+    salida: salidaDe(j.release_dates)
   }
 }
 

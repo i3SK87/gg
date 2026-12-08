@@ -1,4 +1,5 @@
-import { consultaBusqueda, consultaSteam, interpretar, steamIdDe, type EnlacesIgdb, type JuegoIgdb } from '@shared/igdb'
+import { consultaBusqueda, consultaPorId, consultaSteam, interpretar, steamIdDe, type EnlacesIgdb, type JuegoIgdb } from '@shared/igdb'
+import { porFechaDeSalida } from '@shared/juegos'
 import type { DatosJuego } from '@shared/tipos'
 
 /**
@@ -91,7 +92,16 @@ export class ClienteIgdb {
   async buscar(texto: string): Promise<DatosJuego[]> {
     if (!texto.trim()) return []
     const juegos = await this.consultar(consultaBusqueda(texto))
-    return juegos.map(interpretar)
+    return porFechaDeSalida(juegos.map(interpretar))
+  }
+
+  /** Los datos al día de unos juegos concretos (para ver si se ha movido la fecha de salida). */
+  async porIds(igdbIds: number[]): Promise<DatosJuego[]> {
+    const fuera: DatosJuego[] = []
+    for (let i = 0; i < igdbIds.length; i += 500) {
+      fuera.push(...(await this.consultar(consultaPorId(igdbIds.slice(i, i + 500)))).map(interpretar))
+    }
+    return fuera
   }
 
   /** El número de Steam de cada juego (null si no está en Steam). De 500 en 500, el máximo de IGDB. */

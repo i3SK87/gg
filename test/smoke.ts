@@ -7,10 +7,12 @@
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { contarJuegos, dinero, filtrar, notaPermitida, notaValida, ordenar, urlPortada } from '../src/shared/juegos'
-import { consultaBusqueda, consultaPorId, consultaSteam, interpretar, steamIdDe } from '../src/shared/igdb'
+import { contarJuegos, dinero, filtrar, hoy, noHaSalido, porFechaDeSalida, notaPermitida, notaValida, ordenar, textoSalida, urlPortada } from '../src/shared/juegos'
+import { consultaBusqueda, consultaPorId, consultaSteam, interpretar, salidaDe, steamIdDe } from '../src/shared/igdb'
 import { DatabaseSync } from 'node:sqlite'
 import { PreciosSteam, leerPrecio } from '../src/main/steam'
+import { PreciosClaves, leerPrecioClaves, urlEspana } from '../src/main/ggdeals'
+import { guardarClaveGgDeals, leerClaveGgDeals } from '../src/main/credenciales'
 import type { DatosJuego, JuegoApuntado } from '../src/shared/tipos'
 import { Estanteria } from '../src/main/estanteria'
 import { ClienteIgdb } from '../src/main/igdbRed'
@@ -64,6 +66,7 @@ function juego(igdbId: number, titulo: string, extra: Partial<JuegoApuntado> = {
     estudios: [],
     plataformas: [],
     portadaId: null,
+    salida: null,
     estado: 'completado',
     nota: 3,
     comentario: '',
@@ -74,7 +77,7 @@ function juego(igdbId: number, titulo: string, extra: Partial<JuegoApuntado> = {
 }
 
 function datos(igdbId: number, titulo: string, extra: Partial<DatosJuego> = {}): DatosJuego {
-  return { igdbId, titulo, anio: 2019, estudios: ['Estudio'], plataformas: ['PC'], portadaId: 'co1abc', ...extra }
+  return { igdbId, titulo, anio: 2019, estudios: ['Estudio'], plataformas: ['PC'], portadaId: 'co1abc', salida: null, ...extra }
 }
 
 /** Un `fetch` falso que contesta por orden y apunta lo que se le pidió. */
@@ -139,10 +142,69 @@ async function principal(): Promise<void> {
   // ── IGDB sin red ───────────────────────────────────────
   igual(
     consultaBusqueda('Hollow "Knight" \\ x\n'),
-    'search "Hollow \\"Knight\\" \\\\ x"; fields name,first_release_date,cover.image_id,platforms.name,platforms.abbreviation,involved_companies.developer,involved_companies.company.name; where version_parent = null; limit 20;',
+    'search "Hollow \\"Knight\\" \\\\ x"; fields name,first_release_date,cover.image_id,platforms.name,platforms.abbreviation,involved_companies.developer,involved_companies.company.name,release_dates.date,release_dates.date_format,release_dates.platform.name; where version_parent = null & game_type = (0,8,9,10,11) & involved_companies.publisher = true & (total_rating_count > 0 | hypes > 0); limit 30;',
     'consulta de búsqueda con comillas y barras escapadas'
   )
   cierto(consultaPorId([5, 7]).endsWith('where id = (5,7); limit 2;'), 'consulta por id')
+
+  // ── Fecha de salida ────────────────────────────────────
+  const t = (iso: string) => Date.parse(iso + 'T00:00:00Z') / 1000
+  igual(
+    salidaDe([
+      { date: t('2026-05-27'), date_format: 0, platform: { name: 'PlayStation 5' } },
+      { date: t('2027-03-18'), date_format: 0, platform: { name: 'Nintendo Switch 2' } }
+    ]),
+    { fecha: '2027-03-18', precision: 'dia' },
+    'manda la fecha en sus plataformas (Switch 2), no la de PS5'
+  )
+  igual(
+    salidaDe([{ date: t('2026-05-27'), date_format: 0, platform: { name: 'PlayStation 5' } }]),
+    { fecha: '2026-05-27', precision: 'dia' },
+    'si no sale en las suyas, la primera de cualquiera'
+  )
+  igual(
+    salidaDe([
+      { date: t('2028-12-31'), date_format: 2, platform: { name: 'PC (Microsoft Windows)' } },
+      { date: t('2028-06-30'), date_format: 4, platform: { name: 'PC (Microsoft Windows)' } }
+    ]),
+    { fecha: '2028-06-30', precision: 't2' },
+    'la primera de sus fechas, con su precisión'
+  )
+  igual(salidaDe([{ date_format: 7, platform: { name: 'PC (Microsoft Windows)' } }]), { fecha: null, precision: 'tbd' }, 'sin fecha: TBD')
+  igual([salidaDe([]), salidaDe(undefined)], [null, null], 'sin fechas en IGDB')
+  igual(
+    [
+      textoSalida({ fecha: '2027-03-18', precision: 'dia' }),
+      textoSalida({ fecha: '2026-11-30', precision: 'mes' }),
+      textoSalida({ fecha: '2027-09-30', precision: 't3' }),
+      textoSalida({ fecha: '2028-12-31', precision: 'anio' }),
+      textoSalida({ fecha: null, precision: 'tbd' })
+    ],
+    ['18 MAR 2027', 'NOV 2026', 'T3 2027', '2028', 'SIN FECHA'],
+    'fecha de salida en texto'
+  )
+  igual(
+    [
+      noHaSalido({ fecha: '2026-12-09', precision: 'dia' }, '2026-12-08'),
+      noHaSalido({ fecha: '2026-12-08', precision: 'dia' }, '2026-12-08'),
+      noHaSalido({ fecha: null, precision: 'tbd' }, '2026-12-08'),
+      noHaSalido(null, '2026-12-08')
+    ],
+    [true, false, true, false],
+    'si ha salido: el mismo día ya cuenta como salido; TBD no; sin datos, sí'
+  )
+  igual(hoy(new Date(2026, 11, 8, 23, 30)), '2026-12-08', 'hoy en hora local')
+  igual(
+    porFechaDeSalida([
+      datos(1, 'Viejo', { anio: 1998 }),
+      datos(2, 'Sin datos', { anio: null }),
+      datos(3, 'Nuevo', { anio: 2024, salida: { fecha: '2024-03-01', precision: 'dia' } }),
+      datos(4, 'Por anunciar', { anio: null, salida: { fecha: null, precision: 'tbd' } }),
+      datos(5, 'Futuro', { anio: 2028, salida: { fecha: '2028-12-31', precision: 'anio' } })
+    ]).map((d) => d.titulo),
+    ['Por anunciar', 'Futuro', 'Nuevo', 'Viejo', 'Sin datos'],
+    'resultados del más nuevo al más viejo'
+  )
   igual(consultaSteam([5]), 'fields external_games.url,websites.url; where id = (5); limit 1;', 'consulta de Steam')
   igual(
     [
@@ -181,6 +243,42 @@ async function principal(): Promise<void> {
     await falla(() => new PreciosSteam(fetchFalso([caida()]).pedir).de([1]), 'SIN CONEXIÓN CON STEAM', 'Steam sin internet')
   }
 
+  // ── Tiendas de claves (GG.deals) ───────────────────────
+  igual(
+    [urlEspana('https://gg.deals/game/hades/'), urlEspana('https://gg.deals/es/game/hades/'), urlEspana('https://gg.deals/pack/x/')],
+    ['https://gg.deals/es/game/hades/', 'https://gg.deals/es/game/hades/', 'https://gg.deals/es/pack/x/'],
+    'enlace de GG.deals en su versión de España'
+  )
+  igual(
+    leerPrecioClaves({ url: 'https://gg.deals/game/hades/', prices: { currentKeyshops: '8.62', currency: 'EUR' } }),
+    { tipo: 'precio', actual: 862, moneda: 'EUR', url: 'https://gg.deals/es/game/hades/' },
+    'precio de claves'
+  )
+  igual(
+    leerPrecioClaves({ url: 'https://gg.deals/game/x/', prices: { currentKeyshops: null, currency: 'EUR' } }),
+    { tipo: 'sin-ofertas', url: 'https://gg.deals/es/game/x/' },
+    'sin ofertas de claves'
+  )
+  igual([leerPrecioClaves(null), leerPrecioClaves({ url: 'https://malo.com/' })], [{ tipo: 'no-esta' }, { tipo: 'no-esta' }], 'GG.deals no lo tiene')
+  {
+    const { pedir, llamadas } = fetchFalso([
+      json({ success: true, data: { '1145360': { url: 'https://gg.deals/game/hades/', prices: { currentKeyshops: '8.62', currency: 'EUR' } }, '7': null } })
+    ])
+    const p = new PreciosClaves(() => 'K', pedir)
+    const r = await p.de([1145360, 7])
+    igual([r.get(1145360)?.tipo, r.get(7)?.tipo], ['precio', 'no-esta'], 'precios de claves de dos juegos')
+    cierto(llamadas[0].url.includes('region=es') && llamadas[0].url.includes('key=K') && llamadas[0].url.includes('ids=1145360%2C7'), 'consulta con la región de España')
+    await p.de([1145360])
+    igual(llamadas.length, 1, 'claves: dentro de la hora no se vuelve a preguntar')
+    await falla(() => new PreciosClaves(() => null, fetchFalso([]).pedir).de([1]), 'FALTA CONECTAR GG.DEALS', 'sin clave de GG.deals')
+    await falla(() => new PreciosClaves(() => 'K', fetchFalso([json({}, 401)]).pedir).de([1]), 'NO ACEPTA ESA CLAVE', 'clave de GG.deals mala')
+    await falla(
+      () => new PreciosClaves(() => 'K', fetchFalso([json({ success: false, data: { status: 429 } }, 429)]).pedir).de([1]),
+      'DEMASIADAS',
+      'límite de GG.deals'
+    )
+  }
+
   igual(
     interpretar({
       id: 1030300,
@@ -207,13 +305,14 @@ async function principal(): Promise<void> {
       anio: 2025,
       estudios: ['Team Cherry'],
       plataformas: ['PC', 'Switch', 'PS5', 'Xbox Series', 'Algo raro'],
-      portadaId: 'co9xyz'
+      portadaId: 'co9xyz',
+      salida: null
     },
     'interpretar un juego completo'
   )
   igual(
     interpretar({ id: 9 }),
-    { igdbId: 9, titulo: 'Juego 9', anio: null, estudios: [], plataformas: [], portadaId: null },
+    { igdbId: 9, titulo: 'Juego 9', anio: null, estudios: [], plataformas: [], portadaId: null, salida: null },
     'interpretar un juego sin nada'
   )
 
@@ -260,6 +359,19 @@ async function principal(): Promise<void> {
   e.apuntar({ datos: datos(21, 'Doom'), estado: 'completado', nota: 5, comentario: '' })
   igual(e.steamGuardado([21]).get(21), 2280, 'editar no olvida el número de Steam')
   e.quitar(21)
+
+  // Un juego que no ha salido solo va a la wishlist; la fecha se guarda y se pone al día.
+  const futuro = { fecha: '2099-01-01', precision: 'dia' as const }
+  await falla(
+    () => e.apuntar({ datos: datos(30, 'GTA VII', { salida: futuro }), estado: 'pendiente', nota: null, comentario: '' }),
+    'SOLO PUEDE IR A LA WISHLIST',
+    'sin salir, fuera de la wishlist: rechazado'
+  )
+  e.apuntar({ datos: datos(30, 'GTA VII', { salida: futuro }), estado: 'wishlist', nota: null, comentario: '' })
+  igual(e.obtener(30)?.salida, futuro, 'fecha de salida guardada')
+  e.ponerSalida(30, { fecha: '2099-06-01', precision: 'mes' })
+  igual(e.obtener(30)?.salida, { fecha: '2099-06-01', precision: 'mes' }, 'fecha de salida al día')
+  e.quitar(30)
   igual([...e.portadasEnUso()].sort(), ['co1abc', 'co2hds'], 'portadas en uso')
 
   e.ponerAjuste('a', '1')
@@ -338,6 +450,11 @@ async function principal(): Promise<void> {
   igual(leerCredenciales(e, cifrador), null, 'un secreto que no se descifra cuenta como que no hay')
   guardarCredenciales(e, cifrador, null)
   igual([e.ajuste('igdb.clientId'), e.ajuste('igdb.secreto')], [null, null], 'desconectar borra las dos')
+  guardarClaveGgDeals(e, cifrador, 'clave-gg')
+  igual(leerClaveGgDeals(e, cifrador), 'clave-gg', 'clave de GG.deals guardada y leída')
+  cierto(!String(e.ajuste('ggdeals.clave')).includes('clave-gg'), 'la clave de GG.deals no se guarda en claro')
+  guardarClaveGgDeals(e, cifrador, null)
+  igual(leerClaveGgDeals(e, cifrador), null, 'clave de GG.deals borrada')
   e.cerrar()
 
   // ── Cliente de IGDB con red fingida ────────────────────
