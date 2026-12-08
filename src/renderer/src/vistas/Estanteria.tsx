@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
-import { contarJuegos, ordenar } from '@shared/juegos'
-import type { JuegoApuntado, Orden } from '@shared/tipos'
+import { ESTADOS, contarJuegos, filtrar, nombreEstado, ordenar } from '@shared/juegos'
+import type { Filtro, JuegoApuntado, Orden, PrecioSteam } from '@shared/tipos'
 import { Portada } from '../piezas/Portada'
 import { Puntos } from '../piezas/Puntos'
+import { PrecioCorto } from '../piezas/Precio'
 import { Actualizacion } from '../piezas/Actualizacion'
 
 const ORDENES: { id: Orden; nombre: string }[] = [
@@ -12,20 +13,29 @@ const ORDENES: { id: Orden; nombre: string }[] = [
   { id: 'titulo', nombre: 'TÍTULO' }
 ]
 
+const FILTROS: { id: Filtro; nombre: string }[] = [{ id: 'todo', nombre: 'TODO' }, ...ESTADOS]
+
 export function Estanteria({
   juegos,
   orden,
+  filtro,
+  precios,
   onOrden,
+  onFiltro,
   onBuscar,
   onAbrir
 }: {
   juegos: JuegoApuntado[] | null
   orden: Orden
+  filtro: Filtro
+  /** Precio de Steam de los pendientes, por id de IGDB. */
+  precios: Record<number, PrecioSteam>
   onOrden: (o: Orden) => void
+  onFiltro: (f: Filtro) => void
   onBuscar: () => void
   onAbrir: (j: JuegoApuntado) => void
 }): React.JSX.Element {
-  const ordenados = useMemo(() => (juegos ? ordenar(juegos, orden) : []), [juegos, orden])
+  const visibles = useMemo(() => (juegos ? ordenar(filtrar(juegos, filtro), orden) : []), [juegos, filtro, orden])
 
   return (
     <>
@@ -36,14 +46,14 @@ export function Estanteria({
         </button>
         <span className="derecha cabecera-fin">
           <Actualizacion />
-          {juegos && <span className="contador hud">{contarJuegos(juegos.length)}</span>}
+          {juegos && <span className="contador hud">{contarJuegos(visibles.length)}</span>}
         </span>
       </header>
 
       <main className="cuerpo">
         <div className="barra">
-          <h1>ESTANTERÍA</h1>
-          {ordenados.length > 1 && (
+          <h1>INVENTARIO</h1>
+          {visibles.length > 1 && (
             <nav className="orden" aria-label="Orden">
               {ORDENES.map((o) => (
                 <button
@@ -60,22 +70,46 @@ export function Estanteria({
           )}
         </div>
 
+        {juegos && juegos.length > 0 && (
+          <nav className="filtro" aria-label="Estado">
+            {FILTROS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                className="boton"
+                aria-current={filtro === f.id ? 'true' : undefined}
+                onClick={() => onFiltro(f.id)}
+              >
+                {f.nombre}
+              </button>
+            ))}
+          </nav>
+        )}
+
         {juegos && juegos.length === 0 && (
           <div className="vacio">
-            <span>ESTANTERÍA VACÍA. BUSCA EL PRIMER JUEGO QUE QUIERAS APUNTAR.</span>
+            <span>INVENTARIO VACÍO. BUSCA EL PRIMER JUEGO QUE QUIERAS APUNTAR.</span>
             <button type="button" className="boton fuerte" onClick={onBuscar}>
               BUSCAR JUEGO
             </button>
           </div>
         )}
 
-        {ordenados.length > 0 && (
+        {juegos && juegos.length > 0 && visibles.length === 0 && filtro !== 'todo' && (
+          <div className="vacio">
+            <span>NADA EN {nombreEstado(filtro)}.</span>
+          </div>
+        )}
+
+        {visibles.length > 0 && (
           <div className="rejilla">
-            {ordenados.map((j) => (
+            {visibles.map((j) => (
               <button key={j.igdbId} type="button" className="juego" onClick={() => onAbrir(j)}>
                 <Portada id={j.portadaId} titulo={j.titulo} />
                 <span className="titulo">{j.titulo}</span>
-                <Puntos nota={j.nota} />
+                {j.nota !== null && <Puntos nota={j.nota} />}
+                {filtro === 'todo' && j.estado !== 'completado' && <span className="marca">{nombreEstado(j.estado)}</span>}
+                {j.estado === 'pendiente' && <PrecioCorto precio={precios[j.igdbId]} />}
               </button>
             ))}
           </div>

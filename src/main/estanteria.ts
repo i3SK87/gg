@@ -1,14 +1,14 @@
 import { DatabaseSync } from 'node:sqlite'
-import { notaValida } from '@shared/juegos'
-import type { EntradaApunte, JuegoApuntado } from '@shared/tipos'
+import { estadoValido, notaPermitida } from '@shared/juegos'
+import type { Apunte, EntradaApunte, Estado, JuegoApuntado } from '@shared/tipos'
 
 /**
- * La estantería en SQLite (`node:sqlite`, sin nada nativo que compilar). No
- * sabe nada de Electron: las pruebas la abren en una carpeta temporal.
+ * El inventario en SQLite (`node:sqlite`, sin nada nativo que compilar). No
+ * sabe nada de Electron: las pruebas lo abren en una carpeta temporal.
  */
 
 const MIGRACIONES: string[] = [
-  // 1: la estantería y los ajustes.
+  // 1: el inventario y los ajustes.
   `CREATE TABLE juegos (
      igdb_id     INTEGER PRIMARY KEY,
      titulo      TEXT NOT NULL,
@@ -24,7 +24,30 @@ const MIGRACIONES: string[] = [
    CREATE TABLE ajustes (
      clave TEXT PRIMARY KEY,
      valor TEXT NOT NULL
-   );`
+   );`,
+  // 2: el estado de cada juego (lo de antes queda como completado), la nota
+  // opcional según el estado, y el número de Steam, que se pregunta a IGDB la
+  // primera vez que hace falta (steam_mirado).
+  `CREATE TABLE juegos_2 (
+     igdb_id      INTEGER PRIMARY KEY,
+     titulo       TEXT NOT NULL,
+     anio         INTEGER,
+     estudios     TEXT NOT NULL DEFAULT '[]',
+     plataformas  TEXT NOT NULL DEFAULT '[]',
+     portada_id   TEXT,
+     estado       TEXT NOT NULL DEFAULT 'completado'
+                  CHECK (estado IN ('completado', 'jugando', 'pendiente', 'drop')),
+     nota         INTEGER CHECK (nota IS NULL OR nota BETWEEN 1 AND 5),
+     comentario   TEXT NOT NULL DEFAULT '',
+     apuntado     TEXT NOT NULL,
+     actualizado  TEXT NOT NULL,
+     steam_id     INTEGER,
+     steam_mirado INTEGER NOT NULL DEFAULT 0
+   );
+   INSERT INTO juegos_2 (igdb_id, titulo, anio, estudios, plataformas, portada_id, estado, nota, comentario, apuntado, actualizado)
+     SELECT igdb_id, titulo, anio, estudios, plataformas, portada_id, 'completado', nota, comentario, apuntado, actualizado FROM juegos;
+   DROP TABLE juegos;
+   ALTER TABLE juegos_2 RENAME TO juegos;`
 ]
 
 interface Fila {
@@ -34,10 +57,13 @@ interface Fila {
   estudios: string
   plataformas: string
   portada_id: string | null
-  nota: number
+  estado: Estado
+  nota: number | null
   comentario: string
   apuntado: string
   actualizado: string
+  steam_id: number | null
+  steam_mirado: number
 }
 
 function lista(json: string): string[] {
@@ -57,11 +83,16 @@ function aJuego(f: Fila): JuegoApuntado {
     estudios: lista(f.estudios),
     plataformas: lista(f.plataformas),
     portadaId: f.portada_id,
+    estado: f.estado,
     nota: f.nota,
     comentario: f.comentario,
     apuntado: f.apuntado,
     actualizado: f.actualizado
   }
+}
+
+function marcas(ids: number[]): string {
+  return ids.map(() => '?').join(',')
 }
 
 export class Estanteria {
@@ -98,36 +129,64 @@ export class Estanteria {
     return f ? aJuego(f) : null
   }
 
-  /** Las notas de los que ya están, para marcar los resultados de una búsqueda. */
-  notas(ids: number[]): Map<number, number> {
-    const fuera = new Map<number, number>()
+  /** Cómo están apuntados los que ya están, para marcar los resultados de una búsqueda. */
+  apuntes(ids: number[]): Map<number, Apunte> {
+    const fuera = new Map<number, Apunte>()
     if (!ids.length) return fuera
-    const marcas = ids.map(() => '?').join(',')
-    const filas = this.db.prepare(`SELECT igdb_id, nota FROM juegos WHERE igdb_id IN (${marcas})`).all(...ids) as unknown as {
-      igdb_id: number
-      nota: number
-    }[]
-    for (const f of filas) fuera.set(f.igdb_id, f.nota)
+    const filas = this.db
+      .prepare(`SELECT igdb_id, estado, nota FROM juegos WHERE igdb_id IN (${marcas(ids)})`)
+      .all(...ids) as unknown as Pick<Fila, 'igdb_id' | 'estado' | 'nota'>[]
+    for (const f of filas) fuera.set(f.igdb_id, { estado: f.estado, nota: f.nota })
     return fuera
   }
 
   /**
-   * Apunta un juego o, si ya estaba, le cambia nota, comentario y datos. La
-   * fecha en que se apuntó no se mueve al editar.
+   * El número de Steam guardado de cada juego: un número, null si no está en
+   * Steam, o undefined si aún no se ha preguntado a IGDB (o no está apuntado).
+   */
+  steamGuardado(ids: number[]): Map<number, number | null | undefined> {
+    const fuera = new Map<number, number | null | undefined>()
+    for (const id of ids) fuera.set(id, undefined)
+    if (!ids.length) return fuera
+    const filas = this.db
+      .prepare(`SELECT igdb_id, steam_id, steam_mirado FROM juegos WHERE igdb_id IN (${marcas(ids)})`)
+      .all(...ids) as unknown as Pick<Fila, 'igdb_id' | 'steam_id' | 'steam_mirado'>[]
+    for (const f of filas) if (f.steam_mirado) fuera.set(f.igdb_id, f.steam_id)
+    return fuera
+  }
+
+  /** Apunta lo que IGDB dice del juego en Steam, para no volver a preguntar. */
+  ponerSteam(igdbId: number, steamId: number | null): void {
+    this.db.prepare('UPDATE juegos SET steam_id = ?, steam_mirado = 1 WHERE igdb_id = ?').run(steamId, igdbId)
+  }
+
+  /**
+   * Apunta un juego o, si ya estaba, le cambia estado, nota, comentario y
+   * datos. La fecha en que se apuntó no se mueve al editar.
    */
   apuntar(entrada: EntradaApunte, ahora = new Date()): JuegoApuntado {
-    const { datos, nota } = entrada
-    if (!notaValida(nota)) throw new Error('La nota tiene que ser un número entero del 1 al 5.')
+    const { datos, estado, nota } = entrada
+    if (!estadoValido(estado)) throw new Error('ESTADO DESCONOCIDO.')
+    if (!notaPermitida(estado, nota)) {
+      throw new Error(
+        estado === 'completado'
+          ? 'UN JUEGO COMPLETADO NECESITA NOTA, DEL 1 AL 5.'
+          : estado === 'pendiente'
+            ? 'UN JUEGO PENDIENTE NO LLEVA NOTA.'
+            : 'LA NOTA VA DEL 1 AL 5.'
+      )
+    }
     if (!Number.isInteger(datos.igdbId) || datos.igdbId <= 0) throw new Error('Ese juego no tiene un id de IGDB válido.')
     const iso = ahora.toISOString()
     this.db
       .prepare(
-        `INSERT INTO juegos (igdb_id, titulo, anio, estudios, plataformas, portada_id, nota, comentario, apuntado, actualizado)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO juegos (igdb_id, titulo, anio, estudios, plataformas, portada_id, estado, nota, comentario, apuntado, actualizado)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (igdb_id) DO UPDATE SET
            titulo = excluded.titulo, anio = excluded.anio, estudios = excluded.estudios,
            plataformas = excluded.plataformas, portada_id = excluded.portada_id,
-           nota = excluded.nota, comentario = excluded.comentario, actualizado = excluded.actualizado`
+           estado = excluded.estado, nota = excluded.nota, comentario = excluded.comentario,
+           actualizado = excluded.actualizado`
       )
       .run(
         datos.igdbId,
@@ -136,6 +195,7 @@ export class Estanteria {
         JSON.stringify(datos.estudios),
         JSON.stringify(datos.plataformas),
         datos.portadaId,
+        estado,
         nota,
         entrada.comentario.trim(),
         iso,

@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { EntradaApunte, EstadoActualizacion, EstadoIgdb, JuegoApuntado, Resultado } from '@shared/tipos'
+import type { EntradaApunte, EstadoActualizacion, EstadoIgdb, JuegoApuntado, PrecioSteam, Resultado } from '@shared/tipos'
 
 interface Sobre<T> {
   ok: boolean
@@ -27,6 +27,10 @@ const api = {
     desconectar: () => llamar<EstadoIgdb>('igdb:desconectar'),
     buscar: (texto: string) => llamar<Resultado[]>('igdb:buscar', texto)
   },
+  precios: {
+    /** Precio en Steam de cada juego, por id de IGDB. */
+    steam: (igdbIds: number[]) => llamar<Record<number, PrecioSteam>>('precios:steam', igdbIds)
+  },
   actualizacion: {
     estado: () => llamar<EstadoActualizacion>('actualizacion:estado'),
     descargar: () => llamar<boolean>('actualizacion:descargar'),
@@ -40,7 +44,10 @@ const api = {
       }
     }
   },
-  abrirEnlace: (url: string) => llamar<void>('enlace:abrir', url)
+  abrirEnlace: (url: string) => llamar<void>('enlace:abrir', url),
+  abrirSteam: (steamId: number) => llamar<void>('enlace:steam', steamId),
+  /** Abre la búsqueda de Instant Gaming con ese título. */
+  abrirInstant: (titulo: string) => llamar<void>('enlace:instant', titulo)
 }
 
 export type ApiGG = typeof api

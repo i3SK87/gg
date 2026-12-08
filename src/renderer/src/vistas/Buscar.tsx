@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { nombreEstado } from '@shared/juegos'
 import type { Resultado } from '@shared/tipos'
 import { Portada } from '../piezas/Portada'
 import { Puntos } from '../piezas/Puntos'
@@ -90,7 +91,7 @@ export function Buscar({
   return (
     <>
       <header className="cabecera">
-        <button type="button" className="logo hud" aria-label="Volver a la estantería" onClick={onCerrar}>
+        <button type="button" className="logo hud" aria-label="Volver al inventario" onClick={onCerrar}>
           GG
         </button>
         <button type="button" className="boton derecha" onClick={onCerrar}>
@@ -139,10 +140,10 @@ export function Buscar({
                     {r.plataformas.length > 0 && <span className="sistemas">{r.plataformas.join(', ')}</span>}
                   </span>
                   <span className="lado">
-                    {r.nota !== null ? (
+                    {r.apunte !== null ? (
                       <>
-                        <Puntos nota={r.nota} />
-                        <span>EN ESTANTERÍA</span>
+                        {r.apunte.nota !== null && <Puntos nota={r.apunte.nota} />}
+                        <span>{r.apunte.estado === 'completado' ? 'EN INVENTARIO' : nombreEstado(r.apunte.estado)}</span>
                       </>
                     ) : (
                       <span className="boton fuerte">APUNTAR</span>

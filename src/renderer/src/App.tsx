@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { DatosJuego, EstadoIgdb, JuegoApuntado, Orden, Resultado } from '@shared/tipos'
+import type { Apunte, DatosJuego, EstadoIgdb, Filtro, JuegoApuntado, Orden, PrecioSteam, Resultado } from '@shared/tipos'
 import { Estanteria } from './vistas/Estanteria'
 import { Buscar, type EstadoBusqueda } from './vistas/Buscar'
 import { Ficha } from './vistas/Ficha'
@@ -24,6 +24,8 @@ export function App(): React.JSX.Element {
   const [pantalla, setPantalla] = useState<Pantalla>({ v: 'estanteria' })
   const [juegos, setJuegos] = useState<JuegoApuntado[] | null>(null)
   const [orden, setOrden] = useState<Orden>('recientes')
+  const [filtro, setFiltro] = useState<Filtro>('todo')
+  const [precios, setPrecios] = useState<Record<number, PrecioSteam>>({})
   const [igdb, setIgdb] = useState<EstadoIgdb | null>(null)
   const [busqueda, setBusqueda] = useState<EstadoBusqueda>(BUSQUEDA_VACIA)
   const [fallo, setFallo] = useState<string | null>(null)
@@ -41,10 +43,25 @@ export function App(): React.JSX.Element {
     window.gg.igdb.estado().then(setIgdb, (e: Error) => setFallo(e.message))
   }, [recargar])
 
-  // Al volver de una ficha, los resultados tienen que enseñar la nota nueva.
-  const marcarEnBusqueda = useCallback((igdbId: number, nota: number | null) => {
+  // Precio de Steam de los pendientes. Si falla (sin internet, sin IGDB), la
+  // rejilla sale sin precio; la ficha enseña el porqué.
+  useEffect(() => {
+    const ids = (juegos ?? []).filter((j) => j.estado === 'pendiente' && !precios[j.igdbId]).map((j) => j.igdbId)
+    if (!ids.length) return
+    let vivo = true
+    window.gg.precios.steam(ids).then(
+      (r) => vivo && setPrecios((p) => ({ ...p, ...r })),
+      () => {}
+    )
+    return () => {
+      vivo = false
+    }
+  }, [juegos, precios])
+
+  // Al volver de una ficha, los resultados tienen que enseñar el apunte nuevo.
+  const marcarEnBusqueda = useCallback((igdbId: number, apunte: Apunte | null) => {
     setBusqueda((b) =>
-      b.resultados ? { ...b, resultados: b.resultados.map((r) => (r.igdbId === igdbId ? { ...r, nota } : r)) } : b
+      b.resultados ? { ...b, resultados: b.resultados.map((r) => (r.igdbId === igdbId ? { ...r, apunte } : r)) } : b
     )
   }, [])
 
@@ -56,9 +73,9 @@ export function App(): React.JSX.Element {
   const abrirApuntado = (j: JuegoApuntado): void => setPantalla({ v: 'ficha', ficha: { datos: j, apuntado: j, vuelta: 'estanteria' } })
 
   const abrirResultado = async (r: Resultado): Promise<void> => {
-    const { nota: _nota, ...datos } = r
+    const { apunte: _apunte, ...datos } = r
     let apuntado: JuegoApuntado | null = null
-    if (r.nota !== null) {
+    if (r.apunte !== null) {
       try {
         apuntado = await window.gg.juegos.obtener(r.igdbId)
       } catch {
@@ -68,12 +85,12 @@ export function App(): React.JSX.Element {
     setPantalla({ v: 'ficha', ficha: { datos, apuntado, vuelta: 'buscar' } })
   }
 
-  const cerrarFicha = (ficha: FichaAbierta, cambio?: { igdbId: number; nota: number | null }): void => {
+  const cerrarFicha = (ficha: FichaAbierta, cambio?: { igdbId: number; apunte: Apunte | null }): void => {
     if (cambio) {
-      marcarEnBusqueda(cambio.igdbId, cambio.nota)
+      marcarEnBusqueda(cambio.igdbId, cambio.apunte)
       void recargar()
     }
-    // Tras guardar, a la estantería; tras cancelar, a donde se estaba.
+    // Tras guardar, al inventario; tras cancelar, a donde se estaba.
     setPantalla(cambio ? { v: 'estanteria' } : { v: ficha.vuelta })
   }
 
@@ -86,7 +103,16 @@ export function App(): React.JSX.Element {
         </p>
       )}
       {pantalla.v === 'estanteria' && (
-        <Estanteria juegos={juegos} orden={orden} onOrden={setOrden} onBuscar={irABuscar} onAbrir={abrirApuntado} />
+        <Estanteria
+          juegos={juegos}
+          orden={orden}
+          filtro={filtro}
+          precios={precios}
+          onOrden={setOrden}
+          onFiltro={setFiltro}
+          onBuscar={irABuscar}
+          onAbrir={abrirApuntado}
+        />
       )}
       {pantalla.v === 'buscar' && (
         <Buscar

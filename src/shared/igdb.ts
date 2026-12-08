@@ -103,3 +103,29 @@ export function interpretar(j: JuegoIgdb): DatosJuego {
     portadaId: j.cover?.image_id ?? null
   }
 }
+
+/**
+ * La consulta del número de Steam. IGDB lo da en las tiendas enlazadas
+ * (`external_games`) y en las webs del juego; se leen las dos direcciones,
+ * que es lo que menos cambia entre versiones de la API.
+ */
+export function consultaSteam(ids: number[]): string {
+  return `fields external_games.url,websites.url; where id = (${ids.join(',')}); limit ${ids.length};`
+}
+
+export interface EnlacesIgdb {
+  id: number
+  external_games?: { url?: string }[]
+  websites?: { url?: string }[]
+}
+
+const STEAM = /^https?:\/\/store\.steampowered\.com\/app\/(\d+)/i
+
+/** El número del juego en Steam, o null si IGDB no lo tiene ahí. */
+export function steamIdDe(j: EnlacesIgdb): number | null {
+  for (const e of [...(j.external_games ?? []), ...(j.websites ?? [])]) {
+    const m = STEAM.exec(e.url ?? '')
+    if (m) return Number(m[1])
+  }
+  return null
+}

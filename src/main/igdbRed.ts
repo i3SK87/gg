@@ -1,4 +1,4 @@
-import { consultaBusqueda, interpretar, type JuegoIgdb } from '@shared/igdb'
+import { consultaBusqueda, consultaSteam, interpretar, steamIdDe, type EnlacesIgdb, type JuegoIgdb } from '@shared/igdb'
 import type { DatosJuego } from '@shared/tipos'
 
 /**
@@ -63,7 +63,7 @@ export class ClienteIgdb {
     await this.pedirToken(c)
   }
 
-  private async consultar(cuerpo: string, reintento = true): Promise<JuegoIgdb[]> {
+  private async consultar<T = JuegoIgdb>(cuerpo: string, reintento = true): Promise<T[]> {
     const c = this.credenciales()
     if (!c) throw new ErrorIgdb('FALTA CONECTAR CON IGDB.')
     const token = await this.tokenVigente(c)
@@ -80,17 +80,29 @@ export class ClienteIgdb {
     if (r.status === 401 && reintento) {
       // El token ha caducado antes de tiempo o lo han revocado: uno nuevo y otra vez.
       this.olvidar()
-      return this.consultar(cuerpo, false)
+      return this.consultar<T>(cuerpo, false)
     }
     if (r.status === 429) throw new ErrorIgdb('DEMASIADAS BÚSQUEDAS SEGUIDAS. ESPERA UN SEGUNDO.')
     if (!r.ok) throw new ErrorIgdb(`IGDB HA FALLADO (${r.status}). PRUEBA DENTRO DE UN RATO.`)
     const datos = (await r.json()) as unknown
-    return Array.isArray(datos) ? (datos as JuegoIgdb[]) : []
+    return Array.isArray(datos) ? (datos as T[]) : []
   }
 
   async buscar(texto: string): Promise<DatosJuego[]> {
     if (!texto.trim()) return []
     const juegos = await this.consultar(consultaBusqueda(texto))
     return juegos.map(interpretar)
+  }
+
+  /** El número de Steam de cada juego (null si no está en Steam). De 500 en 500, el máximo de IGDB. */
+  async steamIds(igdbIds: number[]): Promise<Map<number, number | null>> {
+    const fuera = new Map<number, number | null>()
+    for (let i = 0; i < igdbIds.length; i += 500) {
+      const tanda = igdbIds.slice(i, i + 500)
+      const juegos = await this.consultar<EnlacesIgdb>(consultaSteam(tanda))
+      for (const id of tanda) fuera.set(id, null)
+      for (const j of juegos) fuera.set(j.id, steamIdDe(j))
+    }
+    return fuera
   }
 }

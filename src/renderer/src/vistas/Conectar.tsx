@@ -31,7 +31,7 @@ export function Conectar({
   return (
     <>
       <header className="cabecera">
-        <button type="button" className="logo hud" aria-label="Volver a la estantería" onClick={onCerrar}>
+        <button type="button" className="logo hud" aria-label="Volver al inventario" onClick={onCerrar}>
           GG
         </button>
         <button type="button" className="boton derecha" onClick={onCerrar}>

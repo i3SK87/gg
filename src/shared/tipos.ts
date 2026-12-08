@@ -1,6 +1,6 @@
-/** Lo que GG sabe de un juego, venga de IGDB o de la estantería. */
+/** Lo que GG sabe de un juego, venga de IGDB o del inventario. */
 export interface DatosJuego {
-  /** El id del juego en IGDB. Es también la clave en la estantería. */
+  /** El id del juego en IGDB. Es también la clave en el inventario. */
   igdbId: number
   titulo: string
   /** Año de la primera salida, si IGDB lo sabe. */
@@ -12,10 +12,20 @@ export interface DatosJuego {
   portadaId: string | null
 }
 
+/** En qué punto está un juego. */
+export type Estado = 'completado' | 'jugando' | 'pendiente' | 'drop'
+
+/** Lo que se ve en el inventario: todo, o un estado. */
+export type Filtro = 'todo' | Estado
+
 /** Un juego apuntado: los datos y lo que te pareció. */
 export interface JuegoApuntado extends DatosJuego {
-  /** De 1 a 5, en redondeles enteros. */
-  nota: number
+  estado: Estado
+  /**
+   * De 1 a 5, en redondeles enteros. Obligatoria si está completado, opcional
+   * jugando o en drop, y nunca en pendiente.
+   */
+  nota: number | null
   comentario: string
   /** Cuándo se apuntó, en ISO. */
   apuntado: string
@@ -23,16 +33,34 @@ export interface JuegoApuntado extends DatosJuego {
   actualizado: string
 }
 
-/** Un resultado de búsqueda, con la nota si ya está en la estantería. */
-export interface Resultado extends DatosJuego {
+/** Cómo está apuntado un juego, para marcarlo en la búsqueda. */
+export interface Apunte {
+  estado: Estado
   nota: number | null
+}
+
+/** Un resultado de búsqueda, con su apunte si ya está en el inventario. */
+export interface Resultado extends DatosJuego {
+  apunte: Apunte | null
 }
 
 export interface EntradaApunte {
   datos: DatosJuego
-  nota: number
+  estado: Estado
+  nota: number | null
   comentario: string
 }
+
+/**
+ * El precio de un juego en la tienda de Steam de España.
+ * - precio: a la venta; céntimos, y el descuento en tanto por cien.
+ * - sin-precio: está en Steam, pero no se vende (gratis, retirado o sin salir).
+ * - no-esta: IGDB no lo tiene en Steam.
+ */
+export type PrecioSteam =
+  | { tipo: 'precio'; steamId: number; moneda: string; final: number; inicial: number; descuento: number }
+  | { tipo: 'sin-precio'; steamId: number }
+  | { tipo: 'no-esta' }
 
 export type Orden = 'recientes' | 'nota' | 'anio' | 'titulo'
 

@@ -7,8 +7,10 @@
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { contarJuegos, notaValida, ordenar, urlPortada } from '../src/shared/juegos'
-import { consultaBusqueda, consultaPorId, interpretar } from '../src/shared/igdb'
+import { contarJuegos, dinero, filtrar, notaPermitida, notaValida, ordenar, urlPortada } from '../src/shared/juegos'
+import { consultaBusqueda, consultaPorId, consultaSteam, interpretar, steamIdDe } from '../src/shared/igdb'
+import { DatabaseSync } from 'node:sqlite'
+import { PreciosSteam, leerPrecio } from '../src/main/steam'
 import type { DatosJuego, JuegoApuntado } from '../src/shared/tipos'
 import { Estanteria } from '../src/main/estanteria'
 import { ClienteIgdb } from '../src/main/igdbRed'
@@ -62,6 +64,7 @@ function juego(igdbId: number, titulo: string, extra: Partial<JuegoApuntado> = {
     estudios: [],
     plataformas: [],
     portadaId: null,
+    estado: 'completado',
     nota: 3,
     comentario: '',
     apuntado: '2026-01-01T00:00:00.000Z',
@@ -111,6 +114,28 @@ async function principal(): Promise<void> {
   igual(titulos(ordenar(lista, 'titulo')), ['Ábaco', 'Braid', 'Celeste', 'hades'], 'orden: título sin mirar tildes ni mayúsculas')
   igual(lista[0].titulo, 'Celeste', 'ordenar no toca la lista original')
 
+  // ── Estados ────────────────────────────────────────────
+  igual(
+    [notaPermitida('completado', 4), notaPermitida('completado', null), notaPermitida('pendiente', null), notaPermitida('pendiente', 3)],
+    [true, false, true, false],
+    'completado pide nota; pendiente no la admite'
+  )
+  igual(
+    [notaPermitida('jugando', null), notaPermitida('jugando', 2), notaPermitida('drop', null), notaPermitida('drop', 6)],
+    [true, true, true, false],
+    'jugando y drop: nota opcional'
+  )
+  const mezcla = [
+    juego(1, 'Celeste', { nota: 5 }),
+    juego(2, 'Doom', { estado: 'pendiente', nota: null }),
+    juego(3, 'Anthem', { estado: 'drop', nota: null }),
+    juego(4, 'Hades', { estado: 'jugando', nota: 4 })
+  ]
+  igual(titulos(filtrar(mezcla, 'pendiente')), ['Doom'], 'filtro por estado')
+  igual(filtrar(mezcla, 'todo').length, 4, 'filtro todo')
+  igual(titulos(ordenar(mezcla, 'nota')), ['Celeste', 'Hades', 'Anthem', 'Doom'], 'orden por nota: sin nota al final')
+  igual(dinero(2450).replace(/\s/g, ' '), '24,50 €', 'precio en euros')
+
   // ── IGDB sin red ───────────────────────────────────────
   igual(
     consultaBusqueda('Hollow "Knight" \\ x\n'),
@@ -118,6 +143,43 @@ async function principal(): Promise<void> {
     'consulta de búsqueda con comillas y barras escapadas'
   )
   cierto(consultaPorId([5, 7]).endsWith('where id = (5,7); limit 2;'), 'consulta por id')
+  igual(consultaSteam([5]), 'fields external_games.url,websites.url; where id = (5); limit 1;', 'consulta de Steam')
+  igual(
+    [
+      steamIdDe({ id: 1, external_games: [{ url: 'https://www.gog.com/game/x' }, { url: 'https://store.steampowered.com/app/1145360' }] }),
+      steamIdDe({ id: 2, websites: [{ url: 'https://store.steampowered.com/app/367520/Hollow_Knight/' }] }),
+      steamIdDe({ id: 3, websites: [{ url: 'https://supergiantgames.com' }] }),
+      steamIdDe({ id: 4 })
+    ],
+    [1145360, 367520, null, null],
+    'número de Steam desde tiendas o webs'
+  )
+
+  // ── Precios de Steam ───────────────────────────────────
+  igual(
+    leerPrecio(7, { success: true, data: { price_overview: { currency: 'EUR', initial: 2450, final: 1225, discount_percent: 50 } } }),
+    { tipo: 'precio', steamId: 7, moneda: 'EUR', final: 1225, inicial: 2450, descuento: 50 },
+    'precio rebajado'
+  )
+  igual(leerPrecio(7, { success: true, data: [] }), { tipo: 'sin-precio', steamId: 7 }, 'en Steam sin precio')
+  igual(leerPrecio(7, { success: false }), { tipo: 'sin-precio', steamId: 7 }, 'Steam no lo encuentra')
+  {
+    let reloj = 0
+    const { pedir, llamadas } = fetchFalso([
+      json({ '1': { success: true, data: { price_overview: { currency: 'EUR', initial: 999, final: 999, discount_percent: 0 } } }, '2': { success: true, data: [] } }),
+      json({ '1': { success: true, data: { price_overview: { currency: 'EUR', initial: 999, final: 499, discount_percent: 50 } } } })
+    ])
+    const p = new PreciosSteam(pedir, () => reloj)
+    const a = await p.de([1, 2, 1])
+    igual([a.get(1)?.tipo, a.get(2)?.tipo], ['precio', 'sin-precio'], 'precios de dos juegos')
+    cierto(llamadas[0].url.includes('appids=1%2C2') && llamadas[0].url.includes('cc=es'), 'una sola consulta, en la tienda de España')
+    await p.de([1])
+    igual(llamadas.length, 1, 'dentro de la hora no se vuelve a preguntar')
+    reloj = 61 * 60 * 1000
+    const b = await p.de([1])
+    igual([llamadas.length, (b.get(1) as { final: number }).final], [2, 499], 'pasada la hora, precio nuevo')
+    await falla(() => new PreciosSteam(fetchFalso([caida()]).pedir).de([1]), 'SIN CONEXIÓN CON STEAM', 'Steam sin internet')
+  }
 
   igual(
     interpretar({
@@ -161,12 +223,12 @@ async function principal(): Promise<void> {
   let e = new Estanteria(ruta)
   igual(e.lista(), [], 'estantería nueva, vacía')
 
-  const primero = e.apuntar({ datos: datos(10, 'Outer Wilds'), nota: 5, comentario: '  Lo mejor.  ' }, new Date('2026-12-01T10:00:00Z'))
+  const primero = e.apuntar({ datos: datos(10, 'Outer Wilds'), estado: 'completado', nota: 5, comentario: '  Lo mejor.  ' }, new Date('2026-12-01T10:00:00Z'))
   igual([primero.titulo, primero.nota, primero.comentario, primero.apuntado], ['Outer Wilds', 5, 'Lo mejor.', '2026-12-01T10:00:00.000Z'], 'apuntar')
   igual(primero.plataformas, ['PC'], 'las listas vuelven como listas')
 
   const editado = e.apuntar(
-    { datos: datos(10, 'Outer Wilds', { plataformas: ['PC', 'PS5'] }), nota: 4, comentario: 'Otra vez' },
+    { datos: datos(10, 'Outer Wilds', { plataformas: ['PC', 'PS5'] }), estado: 'completado', nota: 4, comentario: 'Otra vez' },
     new Date('2026-12-05T10:00:00Z')
   )
   igual(
@@ -176,13 +238,28 @@ async function principal(): Promise<void> {
   )
   igual(e.lista().length, 1, 'editar no duplica')
 
-  await falla(() => e.apuntar({ datos: datos(11, 'X'), nota: 6, comentario: '' }), 'del 1 al 5', 'nota 6, rechazada')
-  await falla(() => e.apuntar({ datos: datos(11, 'X'), nota: 0, comentario: '' }), 'del 1 al 5', 'nota 0, rechazada')
-  await falla(() => e.apuntar({ datos: datos(0, 'X'), nota: 3, comentario: '' }), 'id de IGDB', 'id 0, rechazado')
+  await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'completado', nota: 6, comentario: '' }), 'DEL 1 AL 5', 'nota 6, rechazada')
+  await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'completado', nota: null, comentario: '' }), 'NECESITA NOTA', 'completado sin nota, rechazado')
+  await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'pendiente', nota: 3, comentario: '' }), 'NO LLEVA NOTA', 'pendiente con nota, rechazado')
+  await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'roto' as never, nota: null, comentario: '' }), 'ESTADO', 'estado raro, rechazado')
+  await falla(() => e.apuntar({ datos: datos(0, 'X'), estado: 'completado', nota: 3, comentario: '' }), 'id de IGDB', 'id 0, rechazado')
 
-  e.apuntar({ datos: datos(20, 'Hades', { portadaId: 'co2hds' }), nota: 4, comentario: '' })
-  igual([...e.notas([10, 20, 30]).entries()], [[10, 4], [20, 4]], 'notas de los que ya están')
-  igual([...e.notas([]).entries()], [], 'notas de nada')
+  e.apuntar({ datos: datos(20, 'Hades', { portadaId: 'co2hds' }), estado: 'jugando', nota: null, comentario: '' })
+  e.apuntar({ datos: datos(21, 'Doom'), estado: 'pendiente', nota: null, comentario: '' })
+  igual([e.obtener(20)?.estado, e.obtener(20)?.nota, e.obtener(21)?.estado], ['jugando', null, 'pendiente'], 'jugando sin nota y pendiente')
+  igual(
+    [...e.apuntes([10, 20, 30]).entries()],
+    [[10, { estado: 'completado', nota: 4 }], [20, { estado: 'jugando', nota: null }]],
+    'apuntes de los que ya están'
+  )
+  igual([...e.apuntes([]).entries()], [], 'apuntes de nada')
+  igual([...e.steamGuardado([21, 99]).entries()], [[21, undefined], [99, undefined]], 'Steam sin mirar')
+  e.ponerSteam(21, 2280)
+  e.ponerSteam(20, null)
+  igual([...e.steamGuardado([20, 21]).entries()], [[20, null], [21, 2280]], 'Steam guardado: número o que no está')
+  e.apuntar({ datos: datos(21, 'Doom'), estado: 'completado', nota: 5, comentario: '' })
+  igual(e.steamGuardado([21]).get(21), 2280, 'editar no olvida el número de Steam')
+  e.quitar(21)
   igual([...e.portadasEnUso()].sort(), ['co1abc', 'co2hds'], 'portadas en uso')
 
   e.ponerAjuste('a', '1')
@@ -197,7 +274,26 @@ async function principal(): Promise<void> {
 
   // Al abrir otra vez, la migración no se repite y los datos siguen ahí.
   e = new Estanteria(ruta)
-  igual(e.lista().map((j) => j.titulo), ['Outer Wilds'], 'reabrir conserva la estantería')
+  igual(e.lista().map((j) => j.titulo), ['Outer Wilds'], 'reabrir conserva el inventario')
+
+  // Una base de la 0.1 (versión 1) pasa a la 2 con todo completado.
+  {
+    const vieja = join(carpeta(), 'gg.db')
+    const db = new DatabaseSync(vieja)
+    db.exec(`CREATE TABLE juegos (igdb_id INTEGER PRIMARY KEY, titulo TEXT NOT NULL, anio INTEGER, estudios TEXT NOT NULL DEFAULT '[]',
+      plataformas TEXT NOT NULL DEFAULT '[]', portada_id TEXT, nota INTEGER NOT NULL CHECK (nota BETWEEN 1 AND 5),
+      comentario TEXT NOT NULL DEFAULT '', apuntado TEXT NOT NULL, actualizado TEXT NOT NULL);
+      CREATE TABLE ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL);
+      INSERT INTO juegos VALUES (7, 'Braid', 2008, '[]', '["PC"]', NULL, 4, 'Bien', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z');
+      INSERT INTO ajustes VALUES ('igdb.clientId', 'abc');
+      PRAGMA user_version = 1;`)
+    db.close()
+    const m = new Estanteria(vieja)
+    const b = m.obtener(7)
+    igual([b?.titulo, b?.estado, b?.nota, b?.comentario, b?.plataformas], ['Braid', 'completado', 4, 'Bien', ['PC']], 'migración: lo de antes, completado')
+    igual(m.ajuste('igdb.clientId'), 'abc', 'migración: los ajustes siguen')
+    m.cerrar()
+  }
 
   // ── Credenciales ───────────────────────────────────────
   const cifrador: Cifrador = {
