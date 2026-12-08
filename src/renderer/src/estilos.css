@@ -111,7 +111,10 @@ textarea {
   flex-wrap: wrap;
 }
 
+/* Por encima de la capa de tele (.crt): si no, su viñeta lo deja gris en la esquina. */
 .logo {
+  position: relative;
+  z-index: 101;
   color: #ffffff;
   font-size: 60px;
   line-height: 1;
