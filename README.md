@@ -14,6 +14,11 @@ de 1 a 5 y un comentario. Los datos (año, estudio, sistemas, portada) vienen de
   expectación en IGDB), sin DLC, expansiones ni mods, del más nuevo al más viejo.
 - **Juegos sin salir.** Muestran su fecha (la primera en PC o Switch 2) y solo
   pueden ir a la wishlist. Al abrir GG se ponen al día las fechas de la wishlist.
+- **Avisos de rebaja.** Con GG abierta, mira los precios de la wishlist al
+  abrir, cada seis horas y al volver de suspender, y avisa con una notificación
+  de Windows si bajan en Steam o en GG.deals (en claves, desde un 5 %).
+- **Duración.** En la ficha, lo que se tarda en acabarlo (rápido, normal y
+  completo) según los jugadores de IGDB.
 - **Avisos de estreno en Google Calendar.** Opcional, desde la wishlist. GG
   crea un calendario «GG» y pone un evento a las 8:00 el día que sale cada juego
   de la wishlist con fecha exacta, con un aviso al empezar.

@@ -74,7 +74,10 @@ const MIGRACIONES: string[] = [
    DROP TABLE juegos;
    ALTER TABLE juegos_3 RENAME TO juegos;`,
   // 4: la fecha de salida, en JSON ({ fecha, precision }), para los que no han salido.
-  `ALTER TABLE juegos ADD COLUMN salida TEXT;`
+  `ALTER TABLE juegos ADD COLUMN salida TEXT;`,
+  // 5: el último precio visto de la wishlist, en céntimos, para avisar de las rebajas.
+  `ALTER TABLE juegos ADD COLUMN visto_steam INTEGER;
+   ALTER TABLE juegos ADD COLUMN visto_claves INTEGER;`
 ]
 
 interface Fila {
@@ -192,6 +195,21 @@ export class Estanteria {
       .all(...ids) as unknown as Pick<Fila, 'igdb_id' | 'steam_id' | 'steam_mirado'>[]
     for (const f of filas) if (f.steam_mirado) fuera.set(f.igdb_id, f.steam_id)
     return fuera
+  }
+
+  /** El último precio visto de cada juego (céntimos), para las rebajas. */
+  preciosVistos(ids: number[]): Map<number, { steam: number | null; claves: number | null }> {
+    const fuera = new Map<number, { steam: number | null; claves: number | null }>()
+    if (!ids.length) return fuera
+    const filas = this.db
+      .prepare(`SELECT igdb_id, visto_steam, visto_claves FROM juegos WHERE igdb_id IN (${ids.map(() => '?').join(',')})`)
+      .all(...ids) as { igdb_id: number; visto_steam: number | null; visto_claves: number | null }[]
+    for (const f of filas) fuera.set(f.igdb_id, { steam: f.visto_steam, claves: f.visto_claves })
+    return fuera
+  }
+
+  ponerPreciosVistos(igdbId: number, p: { steam: number | null; claves: number | null }): void {
+    this.db.prepare('UPDATE juegos SET visto_steam = ?, visto_claves = ? WHERE igdb_id = ?').run(p.steam, p.claves, igdbId)
   }
 
   /** Pone al día la fecha de salida (los retrasos), sin tocar nada más. */

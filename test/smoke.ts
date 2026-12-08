@@ -7,9 +7,10 @@
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { contarJuegos, dinero, filtrar, hoy, noHaSalido, porFechaDeSalida, notaPermitida, notaValida, ordenar, textoSalida, urlPortada } from '../src/shared/juegos'
+import { contarJuegos, dinero, filtrar, hoy, textoHoras, noHaSalido, porFechaDeSalida, notaPermitida, notaValida, ordenar, textoSalida, urlPortada } from '../src/shared/juegos'
+import { esBajada, siguienteVisto, textoRebaja } from '../src/shared/rebajas'
 import { cambiosPendientes, eventosDeseados, idDeEvento } from '../src/shared/calendario'
-import { consultaBusqueda, consultaPorId, consultaSteam, interpretar, salidaDe, steamIdDe } from '../src/shared/igdb'
+import { consultaBusqueda, consultaDuraciones, consultaPorId, consultaSteam, duracionDe, interpretar, salidaDe, steamIdDe } from '../src/shared/igdb'
 import { DatabaseSync } from 'node:sqlite'
 import { PreciosSteam, leerPrecio } from '../src/main/steam'
 import { PreciosClaves, leerPrecioClaves, urlEspana } from '../src/main/ggdeals'
@@ -195,6 +196,41 @@ async function principal(): Promise<void> {
     'si ha salido: el mismo día ya cuenta como salido; TBD no; sin datos, sí'
   )
   igual(hoy(new Date(2026, 11, 8, 23, 30)), '2026-12-08', 'hoy en hora local')
+
+  // ── Duraciones de IGDB ─────────────────────────────────
+  igual(
+    consultaDuraciones([5, 7]),
+    'fields game_id,hastily,normally,completely,count; where game_id = (5,7); limit 2;',
+    'consulta de duraciones'
+  )
+  igual(
+    duracionDe({ game_id: 1, hastily: 139240, normally: 253600, count: 13 }),
+    { rapido: 139240, normal: 253600, completo: null, votos: 13 },
+    'duración: lo que falte, null'
+  )
+  igual([duracionDe(undefined), duracionDe({ game_id: 1, count: 3 })], [null, null], 'sin duraciones: null')
+  igual([textoHoras(1500), textoHoras(139240), textoHoras(20), textoHoras(5400)], ['25 MIN', '39 H', '1 MIN', '2 H'], 'horas en texto')
+
+  // ── Rebajas ────────────────────────────────────────────
+  igual(
+    [
+      esBajada('steam', 2450, 1225),
+      esBajada('steam', 2450, 2449),
+      esBajada('steam', 2450, 2450),
+      esBajada('steam', null, 1000),
+      esBajada('steam', 2450, null),
+      esBajada('claves', 1432, 1410),
+      esBajada('claves', 1432, 1300)
+    ],
+    [true, true, false, false, false, false, true],
+    'qué cuenta como bajada: en claves, desde un 5 %'
+  )
+  igual([siguienteVisto(2450, 1225), siguienteVisto(2450, null), siguienteVisto(null, null)], [1225, 2450, null], 'último precio visto')
+  igual(
+    textoRebaja('Hades II', 'steam', 2450, 1225),
+    { titulo: 'REBAJA · HADES II', cuerpo: `STEAM: ${dinero(2450)} → ${dinero(1225)} (−50 %)` },
+    'texto del aviso de rebaja'
+  )
 
   // ── Avisos de estreno en Google Calendar ───────────────
   const ap = (igdbId: number, titulo: string, estado: JuegoApuntado['estado'], salida: JuegoApuntado['salida']): JuegoApuntado => ({
@@ -415,6 +451,15 @@ async function principal(): Promise<void> {
   e.ponerSalida(30, { fecha: '2099-06-01', precision: 'mes' })
   igual(e.obtener(30)?.salida, { fecha: '2099-06-01', precision: 'mes' }, 'fecha de salida al día')
   e.quitar(30)
+
+  // Los precios vistos se guardan y se leen.
+  e.apuntar({ datos: datos(31, 'Rebajado'), estado: 'wishlist', nota: null, comentario: '' })
+  igual(e.preciosVistos([31]).get(31), { steam: null, claves: null }, 'sin precios vistos al apuntar')
+  e.ponerPreciosVistos(31, { steam: 2450, claves: 1432 })
+  igual(e.preciosVistos([31, 999]).get(31), { steam: 2450, claves: 1432 }, 'precios vistos guardados')
+  e.apuntar({ datos: datos(31, 'Rebajado'), estado: 'wishlist', nota: null, comentario: 'otra vez' })
+  igual(e.preciosVistos([31]).get(31), { steam: 2450, claves: 1432 }, 'volver a apuntar no borra los precios vistos')
+  e.quitar(31)
   igual([...e.portadasEnUso()].sort(), ['co1abc', 'co2hds'], 'portadas en uso')
 
   e.ponerAjuste('a', '1')

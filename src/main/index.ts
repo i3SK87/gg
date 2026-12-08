@@ -93,7 +93,12 @@ if (!app.requestSingleInstanceLock()) {
       })
     })
 
-    registrarIpc(estanteria, cifrador)
+    registrarIpc(estanteria, cifrador, () => {
+      if (!ventana) return crearVentana()
+      if (ventana.isMinimized()) ventana.restore()
+      ventana.show()
+      ventana.focus()
+    })
     crearVentana()
     iniciarActualizaciones((e) => ventana?.webContents.send('actualizacion:cambio', e))
     iniciarCalendario(datos, estanteria, (e) => ventana?.webContents.send('calendario:cambio', e))

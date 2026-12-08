@@ -838,3 +838,9 @@ textarea::placeholder {
 .avisos .aviso {
   color: #ff8a98;
 }
+
+.ficha dd .votos {
+  margin-left: 14px;
+  color: var(--apagado);
+  font-size: 0.8em;
+}

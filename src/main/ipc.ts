@@ -12,6 +12,7 @@ import {
 } from './credenciales'
 import { ErrorSteam, PreciosSteam } from './steam'
 import { ErrorGgDeals, PreciosClaves } from './ggdeals'
+import { iniciarRebajas } from './rebajas'
 import { estadoValido, noHaSalido } from '@shared/juegos'
 import {
   cancelarConexion,
@@ -21,7 +22,7 @@ import {
   estadoCalendario,
   pedirSincronizacion
 } from './calendario'
-import type { DatosJuego, EntradaApunte, EstadoGgDeals, EstadoIgdb, PrecioClaves, PrecioSteam, Resultado, Salida } from '@shared/tipos'
+import type { DatosJuego, Duracion, EntradaApunte, EstadoGgDeals, EstadoIgdb, PrecioClaves, PrecioSteam, Resultado, Salida } from '@shared/tipos'
 
 interface Sobre<T> {
   ok: boolean
@@ -78,7 +79,7 @@ function datosDe(x: unknown): DatosJuego {
   }
 }
 
-export function registrarIpc(estanteria: Estanteria, cifrador: Cifrador): ClienteIgdb {
+export function registrarIpc(estanteria: Estanteria, cifrador: Cifrador, mostrarVentana: () => void): ClienteIgdb {
   const igdb = new ClienteIgdb(() => leerCredenciales(estanteria, cifrador))
   const steam = new PreciosSteam()
   const steamEnMemoria = new Map<number, number | null>()
@@ -138,6 +139,15 @@ export function registrarIpc(estanteria: Estanteria, cifrador: Cifrador): Client
   atender('calendario:sincronizar', () => sincronizarCalendario())
   atender('calendario:desconectar', () => desconectarCalendario())
 
+  // Las duraciones cambian poco: se guardan en memoria mientras GG está abierta.
+  const duraciones = new Map<number, Duracion | null>()
+  atender('igdb:duracion', async (id: number): Promise<Duracion | null> => {
+    const n = Number(id)
+    if (!Number.isInteger(n) || n <= 0) return null
+    if (!duraciones.has(n)) duraciones.set(n, (await igdb.duraciones([n])).get(n) ?? null)
+    return duraciones.get(n) ?? null
+  })
+
   atender('igdb:estado', estado)
   atender('igdb:conectar', async (clientId: string, secret: string) => {
     const c = { clientId: texto(clientId, 200).trim(), secret: texto(secret, 200).trim() }
@@ -177,22 +187,25 @@ export function registrarIpc(estanteria: Estanteria, cifrador: Cifrador): Client
   }
   const conNumero = (pares: [number, number | null][]): number[] => pares.flatMap(([, s]) => (s === null ? [] : [s]))
 
-  atender('precios:steam', async (ids: number[]): Promise<Record<number, PrecioSteam>> => {
+  const preciosSteam = async (ids: number[]): Promise<Record<number, PrecioSteam>> => {
     const pares = await numerosSteam(ids)
     const precios = await steam.de(conNumero(pares))
     const fuera: Record<number, PrecioSteam> = {}
     for (const [id, s] of pares) fuera[id] = s === null ? { tipo: 'no-esta' } : (precios.get(s) ?? { tipo: 'sin-precio', steamId: s })
     return fuera
-  })
+  }
+  atender('precios:steam', preciosSteam)
 
   // Tiendas de claves, vía GG.deals: también van por número de Steam.
-  atender('precios:claves', async (ids: number[]): Promise<Record<number, PrecioClaves>> => {
+  const preciosClaves = async (ids: number[]): Promise<Record<number, PrecioClaves>> => {
     const pares = await numerosSteam(ids)
     const precios = await claves.de(conNumero(pares))
     const fuera: Record<number, PrecioClaves> = {}
     for (const [id, s] of pares) fuera[id] = s === null ? { tipo: 'no-esta' } : (precios.get(s) ?? { tipo: 'no-esta' })
     return fuera
-  })
+  }
+  atender('precios:claves', preciosClaves)
+  iniciarRebajas(estanteria, { steam: preciosSteam, claves: preciosClaves }, mostrarVentana)
 
   const estadoGgDeals = (): EstadoGgDeals => ({ configurado: leerClaveGgDeals(estanteria, cifrador) !== null })
   atender('ggdeals:estado', estadoGgDeals)

@@ -1,12 +1,39 @@
 import { useEffect, useState } from 'react'
-import { ESTADOS, NOTA_MAX, noHaSalido, notaPedida, notaPermitida, textoSalida } from '@shared/juegos'
-import type { Apunte, Estado, EstadoGgDeals, PrecioClaves, PrecioSteam } from '@shared/tipos'
+import { ESTADOS, NOTA_MAX, noHaSalido, notaPedida, notaPermitida, textoHoras, textoSalida } from '@shared/juegos'
+import type { Apunte, Duracion, Estado, EstadoGgDeals, PrecioClaves, PrecioSteam } from '@shared/tipos'
 import type { FichaAbierta } from '../App'
 import { Portada } from '../piezas/Portada'
 import { ElegirNota } from '../piezas/Puntos'
 import { ClavesLargo, PrecioLargo } from '../piezas/Precio'
 
 /** El precio de Steam de un juego, pedido al abrir la ficha en la wishlist. */
+/** Cuánto se tarda en acabarlo. Sin datos o sin conexión, no se enseña nada. */
+function useDuracion(igdbId: number, activo: boolean): Duracion | null {
+  const [duracion, setDuracion] = useState<Duracion | null>(null)
+  useEffect(() => {
+    if (!activo) return
+    let vivo = true
+    window.gg.igdb.duracion(igdbId).then(
+      (d) => vivo && setDuracion(d),
+      () => undefined
+    )
+    return () => {
+      vivo = false
+    }
+  }, [igdbId, activo])
+  return duracion
+}
+
+function textoDuracion(d: Duracion): string {
+  return [
+    d.rapido !== null ? `RÁPIDO ${textoHoras(d.rapido)}` : null,
+    d.normal !== null ? `NORMAL ${textoHoras(d.normal)}` : null,
+    d.completo !== null ? `COMPLETO ${textoHoras(d.completo)}` : null
+  ]
+    .filter((x) => x !== null)
+    .join(' · ')
+}
+
 function usePrecioSteam(igdbId: number, activo: boolean): { precio: PrecioSteam | undefined; error: string | null } {
   const [precio, setPrecio] = useState<PrecioSteam | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
@@ -63,6 +90,7 @@ export function Ficha({
   const { datos, apuntado } = ficha
   // Un juego que no ha salido solo puede ir a la wishlist.
   const sinSalir = noHaSalido(datos.salida)
+  const duracion = useDuracion(datos.igdbId, !sinSalir)
   const estados = sinSalir ? ESTADOS.filter((e) => e.id === 'wishlist') : ESTADOS
   const [estado, setEstado] = useState<Estado>(sinSalir ? 'wishlist' : (apuntado?.estado ?? 'completado'))
   const [nota, setNota] = useState<number | null>(apuntado?.nota ?? null)
@@ -161,6 +189,17 @@ export function Ficha({
                 <>
                   <dt>SISTEMAS</dt>
                   <dd>{datos.plataformas.join(', ')}</dd>
+                </>
+              )}
+              {duracion && (
+                <>
+                  <dt>DURACIÓN</dt>
+                  <dd>
+                    {textoDuracion(duracion)}
+                    <span className="votos">
+                      {duracion.votos === 1 ? '1 VOTO' : `${duracion.votos} VOTOS`}
+                    </span>
+                  </dd>
                 </>
               )}
             </dl>

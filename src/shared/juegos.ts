@@ -116,6 +116,12 @@ export function textoSalida(s: Salida): string {
   }
 }
 
+/** «45 MIN», «12 H»: una duración en segundos, redondeada a la hora. */
+export function textoHoras(segundos: number): string {
+  if (segundos < 3600) return `${Math.max(1, Math.round(segundos / 60))} MIN`
+  return `${Math.round(segundos / 3600)} H`
+}
+
 /** «24,50 €», a partir de céntimos. */
 export function dinero(centimos: number, moneda = 'EUR'): string {
   try {

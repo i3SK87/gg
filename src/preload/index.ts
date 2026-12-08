@@ -3,6 +3,7 @@ import type {
   EntradaApunte,
   EstadoActualizacion,
   EstadoCalendario,
+  Duracion,
   EstadoGgDeals,
   EstadoIgdb,
   JuegoApuntado,
@@ -37,7 +38,9 @@ const api = {
     estado: () => llamar<EstadoIgdb>('igdb:estado'),
     conectar: (clientId: string, secret: string) => llamar<EstadoIgdb>('igdb:conectar', clientId, secret),
     desconectar: () => llamar<EstadoIgdb>('igdb:desconectar'),
-    buscar: (texto: string) => llamar<Resultado[]>('igdb:buscar', texto)
+    buscar: (texto: string) => llamar<Resultado[]>('igdb:buscar', texto),
+    /** Cuánto se tarda en acabarlo, según los jugadores de IGDB. */
+    duracion: (igdbId: number) => llamar<Duracion | null>('igdb:duracion', igdbId)
   },
   precios: {
     /** Precio en Steam de cada juego, por id de IGDB. */

@@ -1,6 +1,17 @@
-import { consultaBusqueda, consultaPorId, consultaSteam, interpretar, steamIdDe, type EnlacesIgdb, type JuegoIgdb } from '@shared/igdb'
+import {
+  consultaBusqueda,
+  consultaDuraciones,
+  consultaPorId,
+  consultaSteam,
+  duracionDe,
+  interpretar,
+  steamIdDe,
+  type DuracionIgdb,
+  type EnlacesIgdb,
+  type JuegoIgdb
+} from '@shared/igdb'
 import { porFechaDeSalida } from '@shared/juegos'
-import type { DatosJuego } from '@shared/tipos'
+import type { DatosJuego, Duracion } from '@shared/tipos'
 
 /**
  * La conversación con IGDB. Pide un token de aplicación a Twitch con el
@@ -17,7 +28,7 @@ export interface Credenciales {
 type Pedir = typeof fetch
 
 const URL_TOKEN = 'https://id.twitch.tv/oauth2/token'
-const URL_JUEGOS = 'https://api.igdb.com/v4/games'
+const URL_API = 'https://api.igdb.com/v4/'
 
 export class ErrorIgdb extends Error {}
 
@@ -64,13 +75,13 @@ export class ClienteIgdb {
     await this.pedirToken(c)
   }
 
-  private async consultar<T = JuegoIgdb>(cuerpo: string, reintento = true): Promise<T[]> {
+  private async consultar<T = JuegoIgdb>(cuerpo: string, reintento = true, recurso = 'games'): Promise<T[]> {
     const c = this.credenciales()
     if (!c) throw new ErrorIgdb('FALTA CONECTAR CON IGDB.')
     const token = await this.tokenVigente(c)
     let r: Response
     try {
-      r = await this.pedir(URL_JUEGOS, {
+      r = await this.pedir(URL_API + recurso, {
         method: 'POST',
         headers: { 'Client-ID': c.clientId, Authorization: `Bearer ${token}`, Accept: 'application/json' },
         body: cuerpo
@@ -81,7 +92,7 @@ export class ClienteIgdb {
     if (r.status === 401 && reintento) {
       // El token ha caducado antes de tiempo o lo han revocado: uno nuevo y otra vez.
       this.olvidar()
-      return this.consultar<T>(cuerpo, false)
+      return this.consultar<T>(cuerpo, false, recurso)
     }
     if (r.status === 429) throw new ErrorIgdb('DEMASIADAS BÚSQUEDAS SEGUIDAS. ESPERA UN SEGUNDO.')
     if (!r.ok) throw new ErrorIgdb(`IGDB HA FALLADO (${r.status}). PRUEBA DENTRO DE UN RATO.`)
@@ -100,6 +111,18 @@ export class ClienteIgdb {
     const fuera: DatosJuego[] = []
     for (let i = 0; i < igdbIds.length; i += 500) {
       fuera.push(...(await this.consultar(consultaPorId(igdbIds.slice(i, i + 500)))).map(interpretar))
+    }
+    return fuera
+  }
+
+  /** Cuánto se tarda en acabar cada juego, según sus jugadores (null si no hay votos). */
+  async duraciones(igdbIds: number[]): Promise<Map<number, Duracion | null>> {
+    const fuera = new Map<number, Duracion | null>()
+    for (let i = 0; i < igdbIds.length; i += 500) {
+      const tanda = igdbIds.slice(i, i + 500)
+      const filas = await this.consultar<DuracionIgdb>(consultaDuraciones(tanda), true, 'game_time_to_beats')
+      for (const id of tanda) fuera.set(id, null)
+      for (const f of filas) fuera.set(f.game_id, duracionDe(f))
     }
     return fuera
   }

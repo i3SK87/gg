@@ -119,3 +119,15 @@ export interface EstadoCalendario {
   /** Mientras se espera el permiso: el enlace de Google, por si el navegador no se abrió. */
   enlace: string | null
 }
+
+/**
+ * Cuánto se tarda en acabar un juego, según los jugadores de IGDB. Segundos;
+ * null si nadie ha votado esa forma de jugarlo.
+ */
+export interface Duracion {
+  rapido: number | null
+  normal: number | null
+  completo: number | null
+  /** Cuántos jugadores han votado. */
+  votos: number
+}
