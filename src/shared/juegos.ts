@@ -11,7 +11,7 @@ export function notaValida(nota: unknown): nota is number {
 /** Los estados, en el orden en que salen en pantalla, con su nombre. */
 export const ESTADOS: { id: Estado; nombre: string }[] = [
   { id: 'completado', nombre: 'COMPLETADO' },
-  { id: 'pendiente', nombre: 'PENDIENTE' },
+  { id: 'pendiente', nombre: 'EN PROCESO' },
   { id: 'wishlist', nombre: 'WISHLIST' },
   { id: 'drop', nombre: 'DROP' }
 ]
@@ -51,24 +51,35 @@ const comparar = new Intl.Collator('es', { sensitivity: 'base', numeric: true })
 export function ordenar(juegos: readonly JuegoApuntado[], orden: Orden): JuegoApuntado[] {
   const copia = [...juegos]
   const porTitulo = (a: JuegoApuntado, b: JuegoApuntado): number => comparar(a.titulo, b.titulo)
+  // En los dos sentidos, lo que no tiene nota o fecha va al final.
+  const porNota = (signo: number) => (a: JuegoApuntado, b: JuegoApuntado): number =>
+    (a.nota === null ? 1 : 0) - (b.nota === null ? 1 : 0) || signo * ((a.nota ?? 0) - (b.nota ?? 0)) || porTitulo(a, b)
+  const porFecha = (signo: number) => (a: JuegoApuntado, b: JuegoApuntado): number => {
+    const x = claveDeFecha(a)
+    const y = claveDeFecha(b)
+    return (x === SIN_FECHA ? 1 : 0) - (y === SIN_FECHA ? 1 : 0) || signo * x.localeCompare(y) || porTitulo(a, b)
+  }
   switch (orden) {
-    case 'recientes':
-      return copia.sort((a, b) => b.apuntado.localeCompare(a.apuntado) || porTitulo(a, b))
-    case 'nota':
-      // Los que no tienen nota, al final.
-      return copia.sort((a, b) => (b.nota ?? 0) - (a.nota ?? 0) || porTitulo(a, b))
-    case 'anio':
-      // Por fecha de salida, de la más nueva a la más vieja; sin fecha, al final.
-      return copia.sort((a, b) => claveDeFecha(b).localeCompare(claveDeFecha(a)) || porTitulo(a, b))
-    case 'titulo':
+    case 'valoracion-mas':
+      return copia.sort(porNota(-1))
+    case 'valoracion-menos':
+      return copia.sort(porNota(1))
+    case 'fecha-tarde':
+      return copia.sort(porFecha(-1))
+    case 'fecha-pronto':
+      return copia.sort(porFecha(1))
+    case 'a-z':
       return copia.sort(porTitulo)
+    case 'z-a':
+      return copia.sort((a, b) => porTitulo(b, a))
   }
 }
 
 /** La fecha para ordenar: «TBD» arriba, después la fecha o el año, y sin nada al final. */
+const SIN_FECHA = '0000-00-00'
 function claveDeFecha(d: DatosJuego): string {
   if (d.salida?.precision === 'tbd') return '9999-99-99'
-  return d.salida?.fecha ?? (d.anio !== null ? `${d.anio}-12-31` : '0000-00-00')
+  return d.salida?.fecha ?? (d.anio !== null ? `${d.anio}-12-31` : SIN_FECHA)
 }
 
 /**
@@ -105,7 +116,7 @@ const MESES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'O
 
 /** «19 NOV 2026», «NOV 2026», «T3 2027», «2028», «SIN FECHA». */
 export function textoSalida(s: Salida): string {
-  if (s.precision === 'tbd' || !s.fecha) return 'SIN FECHA'
+  if (s.precision === 'tbd' || !s.fecha) return 'TBA'
   const [a, m, d] = s.fecha.split('-').map(Number)
   switch (s.precision) {
     case 'dia':

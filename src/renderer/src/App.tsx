@@ -38,7 +38,7 @@ const BUSQUEDA_VACIA: EstadoBusqueda = { texto: '', resultados: null, error: nul
 export function App(): React.JSX.Element {
   const [pantalla, setPantalla] = useState<Pantalla>({ v: 'estanteria' })
   const [juegos, setJuegos] = useState<JuegoApuntado[] | null>(null)
-  const [orden, setOrden] = useState<Orden>('recientes')
+  const [orden, setOrden] = useState<Orden>('fecha-tarde')
   const [filtro, setFiltro] = useState<Filtro>('todo')
   const [precios, setPrecios] = useState<Record<number, PrecioSteam>>({})
   const [claves, setClaves] = useState<Record<number, PrecioClaves>>({})

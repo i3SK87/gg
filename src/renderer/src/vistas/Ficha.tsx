@@ -186,7 +186,7 @@ export function Ficha({
             <dl>
               {sinSalir && datos.salida ? (
                 <>
-                  <dt>FECHA DE SALIDA</dt>
+                  <dt>FECHA</dt>
                   <dd>{textoSalida(datos.salida)}</dd>
                 </>
               ) : (

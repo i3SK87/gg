@@ -125,10 +125,12 @@ async function principal(): Promise<void> {
     juego(4, 'Braid', { nota: 4, anio: 2008, apuntado: '2026-04-01T00:00:00.000Z' })
   ]
   const titulos = (l: JuegoApuntado[]) => l.map((j) => j.titulo)
-  igual(titulos(ordenar(lista, 'recientes')), ['Ábaco', 'Braid', 'hades', 'Celeste'], 'orden: recientes, desempate por título')
-  igual(titulos(ordenar(lista, 'nota')), ['Celeste', 'hades', 'Braid', 'Ábaco'], 'orden: nota')
-  igual(titulos(ordenar(lista, 'anio')), ['hades', 'Celeste', 'Braid', 'Ábaco'], 'orden: año, sin año al final')
-  igual(titulos(ordenar(lista, 'titulo')), ['Ábaco', 'Braid', 'Celeste', 'hades'], 'orden: título sin mirar tildes ni mayúsculas')
+  igual(titulos(ordenar(lista, 'valoracion-mas')), ['Celeste', 'hades', 'Braid', 'Ábaco'], 'orden: valoración +, desempate por título')
+  igual(titulos(ordenar(lista, 'valoracion-menos')), ['Ábaco', 'Braid', 'Celeste', 'hades'], 'orden: valoración −')
+  igual(titulos(ordenar(lista, 'fecha-tarde')), ['hades', 'Celeste', 'Braid', 'Ábaco'], 'orden: fecha tarde, sin fecha al final')
+  igual(titulos(ordenar(lista, 'fecha-pronto')), ['Braid', 'Celeste', 'hades', 'Ábaco'], 'orden: fecha pronto, sin fecha también al final')
+  igual(titulos(ordenar(lista, 'a-z')), ['Ábaco', 'Braid', 'Celeste', 'hades'], 'orden: A-Z sin mirar tildes ni mayúsculas')
+  igual(titulos(ordenar(lista, 'z-a')), ['hades', 'Celeste', 'Braid', 'Ábaco'], 'orden: Z-A')
   igual(lista[0].titulo, 'Celeste', 'ordenar no toca la lista original')
 
   // ── Estados ────────────────────────────────────────────
@@ -150,7 +152,8 @@ async function principal(): Promise<void> {
   ]
   igual(titulos(filtrar(mezcla, 'wishlist')), ['Doom'], 'filtro por estado')
   igual(filtrar(mezcla, 'todo').length, 4, 'filtro todo')
-  igual(titulos(ordenar(mezcla, 'nota')), ['Celeste', 'Hades', 'Anthem', 'Doom'], 'orden por nota: sin nota al final')
+  igual(titulos(ordenar(mezcla, 'valoracion-mas')), ['Celeste', 'Hades', 'Anthem', 'Doom'], 'valoración +: sin nota al final')
+  igual(titulos(ordenar(mezcla, 'valoracion-menos')), ['Hades', 'Celeste', 'Anthem', 'Doom'], 'valoración −: sin nota también al final')
   igual(dinero(2450).replace(/\s/g, ' '), '24,50 €', 'precio en euros')
 
   // ── IGDB sin red ───────────────────────────────────────
@@ -194,7 +197,7 @@ async function principal(): Promise<void> {
       textoSalida({ fecha: '2028-12-31', precision: 'anio' }),
       textoSalida({ fecha: null, precision: 'tbd' })
     ],
-    ['18 MAR 2027', 'NOV 2026', 'T3 2027', '2028', 'SIN FECHA'],
+    ['18 MAR 2027', 'NOV 2026', 'T3 2027', '2028', 'TBA'],
     'fecha de salida en texto'
   )
   igual(

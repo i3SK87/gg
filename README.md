@@ -4,7 +4,7 @@ Diario de juegos para Windows: lo que has jugado y qué te ha parecido, con nota
 de 1 a 5 y un comentario. Los datos (año, estudio, sistemas, portada) vienen de
 [IGDB](https://www.igdb.com).
 
-- **Estados.** Cada juego está COMPLETADO, PENDIENTE, en DROP o en la WISHLIST.
+- **Estados.** Cada juego está COMPLETADO, EN PROCESO, en DROP o en la WISHLIST.
   Solo se valoran los completados. El inventario se filtra por estado.
 - **Precios de la wishlist.** En la ficha, los de España en Steam, GOG,
   Microsoft Store (versión de PC) y la eShop de Nintendo; y, según

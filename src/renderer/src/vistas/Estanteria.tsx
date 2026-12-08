@@ -8,11 +8,20 @@ import { Puntos } from '../piezas/Puntos'
 import { MasBaratoCorto } from '../piezas/Precio'
 import { Actualizacion } from '../piezas/Actualizacion'
 
-const ORDENES: { id: Orden; nombre: string }[] = [
-  { id: 'recientes', nombre: 'RECIENTES' },
-  { id: 'nota', nombre: 'VALORACIÓN' },
-  { id: 'anio', nombre: 'FECHA' },
-  { id: 'titulo', nombre: 'A-Z' }
+/** Cada botón ordena en dos sentidos: el primero al pulsarlo, y el otro si se vuelve a pulsar. */
+const ORDENES: [{ id: Orden; nombre: string }, { id: Orden; nombre: string }][] = [
+  [
+    { id: 'valoracion-mas', nombre: 'VALORACIÓN +' },
+    { id: 'valoracion-menos', nombre: 'VALORACIÓN −' }
+  ],
+  [
+    { id: 'fecha-tarde', nombre: 'FECHA: TARDE' },
+    { id: 'fecha-pronto', nombre: 'FECHA: PRONTO' }
+  ],
+  [
+    { id: 'a-z', nombre: 'A-Z' },
+    { id: 'z-a', nombre: 'Z-A' }
+  ]
 ]
 
 const FILTROS: { id: Filtro; nombre: string }[] = [{ id: 'todo', nombre: 'TODO' }, ...ESTADOS]
@@ -63,17 +72,20 @@ export function Estanteria({
           <h1>INVENTARIO</h1>
           {visibles.length > 1 && (
             <nav className="orden" aria-label="Orden">
-              {ORDENES.map((o) => (
-                <button
-                  key={o.id}
-                  type="button"
-                  className="boton"
-                  aria-current={orden === o.id ? 'true' : undefined}
-                  onClick={() => onOrden(o.id)}
-                >
-                  {o.nombre}
-                </button>
-              ))}
+              {ORDENES.map(([uno, otro]) => {
+                const activo = orden === uno.id || orden === otro.id
+                return (
+                  <button
+                    key={uno.id}
+                    type="button"
+                    className="boton"
+                    aria-current={activo ? 'true' : undefined}
+                    onClick={() => onOrden(orden === uno.id ? otro.id : uno.id)}
+                  >
+                    {orden === otro.id ? otro.nombre : uno.nombre}
+                  </button>
+                )
+              })}
             </nav>
           )}
         </div>
@@ -119,7 +131,7 @@ export function Estanteria({
                 <Rotulo texto={j.titulo} className="titulo" />
                 {j.nota !== null && <Puntos nota={j.nota} />}
                 {filtro === 'todo' && <span className={`marca ${j.estado}`}>{nombreEstado(j.estado)}</span>}
-                {j.salida && noHaSalido(j.salida) && <Rotulo texto={`FECHA DE SALIDA: ${textoSalida(j.salida)}`} className="marca" />}
+                {j.salida && noHaSalido(j.salida) && <Rotulo texto={`FECHA: ${textoSalida(j.salida)}`} className="marca" />}
                 {j.estado === 'wishlist' && <MasBaratoCorto steam={precios[j.igdbId]} claves={claves[j.igdbId]} tiendas={tiendas[j.igdbId]} />}
               </button>
             ))}

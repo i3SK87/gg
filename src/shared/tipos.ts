@@ -74,7 +74,8 @@ export type PrecioSteam =
   | { tipo: 'sin-precio'; steamId: number }
   | { tipo: 'no-esta' }
 
-export type Orden = 'recientes' | 'nota' | 'anio' | 'titulo'
+/** Cada orden, en sus dos sentidos. */
+export type Orden = 'valoracion-mas' | 'valoracion-menos' | 'fecha-tarde' | 'fecha-pronto' | 'a-z' | 'z-a'
 
 export interface EstadoIgdb {
   /** Si hay identificador y secreto guardados. */
