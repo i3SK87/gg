@@ -10,6 +10,7 @@ import type {
   JuegoApuntado,
   PrecioClaves,
   PrecioSteam,
+  PrecioTienda,
   Resultado
 } from '@shared/tipos'
 
@@ -45,7 +46,9 @@ const api = {
     /** Precio en Steam de cada juego, por id de IGDB. */
     steam: (igdbIds: number[]) => llamar<Record<number, PrecioSteam>>('precios:steam', igdbIds),
     /** Precio más bajo en tiendas de claves para España, por id de IGDB. */
-    claves: (igdbIds: number[]) => llamar<Record<number, PrecioClaves>>('precios:claves', igdbIds)
+    claves: (igdbIds: number[]) => llamar<Record<number, PrecioClaves>>('precios:claves', igdbIds),
+    /** Precios en GOG, Microsoft Store y la eShop de Nintendo, por id de IGDB. */
+    tiendas: (igdbIds: number[]) => llamar<Record<number, PrecioTienda[]>>('precios:tiendas', igdbIds)
   },
   cuentaSteam: {
     estado: () => llamar<EstadoCuentaSteam>('cuenta-steam:estado'),
@@ -88,7 +91,8 @@ const api = {
   },
   abrirEnlace: (url: string) => llamar<void>('enlace:abrir', url),
   abrirSteam: (steamId: number) => llamar<void>('enlace:steam', steamId),
-  abrirGgDeals: (url: string) => llamar<void>('enlace:ggdeals', url)
+  abrirGgDeals: (url: string) => llamar<void>('enlace:ggdeals', url),
+  abrirTienda: (url: string) => llamar<void>('enlace:tienda', url)
 }
 
 export type ApiGG = typeof api

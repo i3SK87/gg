@@ -99,10 +99,23 @@ export interface EstadoActualizacion {
  * - sin-ofertas: GG.deals tiene el juego, pero ninguna tienda de claves lo vende.
  * - no-esta: no está en Steam, o GG.deals no lo tiene.
  */
+/** De GG.deals: lo más barato en tiendas de claves y, aparte, en tiendas oficiales (Epic, GOG, Humble…). */
 export type PrecioClaves =
-  | { tipo: 'precio'; actual: number; moneda: string; url: string }
-  | { tipo: 'sin-ofertas'; url: string }
+  | { tipo: 'precio'; actual: number; oficial: number | null; moneda: string; url: string }
+  | { tipo: 'sin-ofertas'; oficial: number | null; moneda: string; url: string }
   | { tipo: 'no-esta' }
+
+export type TiendaOficial = 'gog' | 'microsoft' | 'nintendo'
+
+/** El precio en una tienda oficial: GOG, Microsoft Store o la eShop de Nintendo. */
+export interface PrecioTienda {
+  tienda: TiendaOficial
+  /** En céntimos. */
+  final: number
+  inicial: number
+  moneda: string
+  url: string
+}
 
 export interface EstadoGgDeals {
   /** Si hay clave guardada. */

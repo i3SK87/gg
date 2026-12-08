@@ -8,6 +8,17 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { HorasSteam, leerPerfil } from '../src/main/steamHoras'
+import { PreciosTiendas, enlaceDeTienda } from '../src/main/tiendas'
+import {
+  dondeSeVende,
+  elegirGog,
+  elegirNintendo,
+  leerPreciosGog,
+  leerPreciosMicrosoft,
+  leerPreciosNintendo,
+  masBarato,
+  mismoJuego
+} from '../src/shared/tiendas'
 import { contarJuegos, dinero, filtrar, hoy, textoJugado, noHaSalido, porFechaDeSalida, notaPermitida, notaValida, ordenar, textoSalida, urlPortada } from '../src/shared/juegos'
 import { esBajada, siguienteVisto, textoRebaja } from '../src/shared/rebajas'
 import { cambiosPendientes, eventosDeseados, idDeEvento } from '../src/shared/calendario'
@@ -198,6 +209,116 @@ async function principal(): Promise<void> {
   )
   igual(hoy(new Date(2026, 11, 8, 23, 30)), '2026-12-08', 'hoy en hora local')
 
+  // ── Tiendas oficiales: GOG, Microsoft Store, eShop ─────
+  igual(
+    [mismoJuego('The Witcher 3: Wild Hunt', 'The Witcher 3: Wild Hunt — Remastered'), mismoJuego('Hades', 'Hades II'), mismoJuego('Hades', 'HADES™'), mismoJuego('Mario Kart World', 'Mario Kart World – Nintendo Switch 2 Edition')],
+    [true, false, true, true],
+    'el título de tienda es ese juego, con o sin coletilla'
+  )
+  igual(
+    dondeSeVende({
+      id: 1,
+      name: 'Celeste',
+      platforms: [6, 130],
+      external_games: [
+        { uid: '1207664643', url: 'https://www.gog.com/en/game/celeste', external_game_source: 5 },
+        { uid: 'BWMQL2RPWBHB', url: 'https://www.xbox.com/x', external_game_source: 11 },
+        { uid: 'BWMQL2RPWBHB', external_game_source: 54 },
+        { uid: '504230', external_game_source: 1 }
+      ]
+    }),
+    { titulo: 'Celeste', gog: [{ id: '1207664643', url: 'https://www.gog.com/es/game/celeste' }], microsoft: ['BWMQL2RPWBHB'], nintendo: 'switch' },
+    'dónde se vende, según IGDB'
+  )
+  igual(dondeSeVende({ id: 2, name: 'X', platforms: [130, 508] }).nintendo, 'switch2', 'Switch 2 manda sobre Switch')
+  const gogCrudo = { _embedded: { items: [{ _links: { self: { href: 'https://api.gog.com/api/products/1922826619/prices?countryCode=ES' } }, _embedded: { prices: [{ currency: { code: 'USD' }, finalPrice: '1 USD', basePrice: '1 USD' }, { currency: { code: 'EUR' }, basePrice: '4999 EUR', finalPrice: '3549 EUR' }] } }] } }
+  igual([...leerPreciosGog(gogCrudo)], [['1922826619', { final: 3549, inicial: 4999 }]], 'GOG: precio en céntimos y en euros')
+  igual(
+    elegirGog({ products: [{ title: 'The Witcher 3: Wild Hunt — Songs of the Past' }, { title: 'The Witcher 3: Wild Hunt — Remastered', storeLink: 'https://www.gog.com/en/game/the_witcher_3_wild_hunt_game_of_the_year_edition', price: { finalMoney: { amount: '12.49' }, baseMoney: { amount: '49.99' } } }] }, 'The Witcher 3: Wild Hunt'),
+    { final: 1249, inicial: 4999, url: 'https://www.gog.com/es/game/the_witcher_3_wild_hunt_game_of_the_year_edition' },
+    'GOG por título: la edición que está a la venta'
+  )
+  const ms = (plataforma: string, lista: number, msrp: number, acciones = ['Purchase']) => ({ Actions: acciones, Conditions: { ClientConditions: { AllowedPlatforms: [{ PlatformName: plataforma }] } }, OrderManagementData: { Price: { CurrencyCode: 'EUR', ListPrice: lista, MSRP: msrp } } })
+  igual(
+    [...leerPreciosMicrosoft({ Products: [
+      { ProductId: '9P8DL6W0JBB8', DisplaySkuAvailabilities: [{ Availabilities: [ms('Windows.Desktop', 0, 0), ms('Windows.Desktop', 12.49, 24.99), ms('Windows.Desktop', 24.99, 24.99, ['Details'])] }] },
+      { ProductId: 'BR765873CQJD', DisplaySkuAvailabilities: [{ Availabilities: [ms('Windows.Xbox', 9.99, 39.99)] }] }
+    ] })],
+    [['9P8DL6W0JBB8', { final: 1249, inicial: 2499 }]],
+    'Microsoft Store: solo la compra para PC'
+  )
+  const nin = { response: { docs: [
+    { title: 'Hades II', nsuid_txt: ['1'], system_names_txt: ['Nintendo Switch 2'], url: '/es-es/Juegos/h2.html' },
+    { title: 'Hades', nsuid_txt: ['70010000033132'], system_names_txt: ['Nintendo Switch'], url: '/es-es/Juegos/Hades-1821819.html' }
+  ] } }
+  igual(
+    [elegirNintendo(nin, 'Hades', 'switch2'), elegirNintendo(nin, 'Celeste', 'switch')],
+    [{ nsuid: '70010000033132', url: 'https://www.nintendo.com/es-es/Juegos/Hades-1821819.html' }, null],
+    'eShop: el de ese título; en Switch 2 vale la versión de Switch'
+  )
+  igual(
+    [...leerPreciosNintendo({ prices: [
+      { title_id: 1, sales_status: 'onsale', regular_price: { currency: 'EUR', raw_value: '24.99' }, discount_price: { raw_value: '12.49' } },
+      { title_id: 2, sales_status: 'onsale', regular_price: { currency: 'EUR', raw_value: '79.99' } },
+      { title_id: 3, sales_status: 'not_found' }
+    ] })],
+    [['1', { final: 1249, inicial: 2499 }], ['2', { final: 7999, inicial: 7999 }]],
+    'eShop: precio normal y rebajado'
+  )
+  igual(
+    masBarato(
+      { tipo: 'precio', steamId: 1, moneda: 'EUR', final: 2499, inicial: 2499, descuento: 0 },
+      { tipo: 'precio', actual: 1800, oficial: 1999, moneda: 'EUR', url: 'u' },
+      [{ tienda: 'gog', final: 1249, inicial: 2499, moneda: 'EUR', url: 'u' }]
+    ),
+    { rotulo: 'GOG', final: 1249, inicial: 2499, moneda: 'EUR' },
+    'la más barata de todas'
+  )
+  igual(
+    [masBarato(undefined, { tipo: 'precio', actual: 900, oficial: null, moneda: 'EUR', url: 'u' }, []), masBarato({ tipo: 'no-esta' }, undefined, [])],
+    [{ rotulo: 'GG.DEALS', final: 900, inicial: 900, moneda: 'EUR' }, null],
+    'la más barata: claves, o ninguna'
+  )
+  igual(
+    [enlaceDeTienda('https://www.gog.com/es/game/celeste'), enlaceDeTienda('https://apps.microsoft.com/detail/9p8dl6w0jbb8?hl=es-ES&gl=ES'), enlaceDeTienda('https://www.nintendo.com/es-es/Juegos/Hades-1821819.html'), enlaceDeTienda('https://malo.com/es-es/x'), enlaceDeTienda('https://www.gog.com.malo.com/es/game/x')],
+    [true, true, true, false, false],
+    'solo se abren enlaces de las tiendas'
+  )
+  {
+    const pedidas: string[] = []
+    let caido = false
+    const pedir = (async (url: string) => {
+      pedidas.push(url)
+      if (caido) throw new Error('sin red')
+      if (url.includes('api.gog.com')) return new Response(JSON.stringify(gogCrudo))
+      if (url.includes('searching.nintendo')) return new Response(JSON.stringify(nin))
+      if (url.includes('api.ec.nintendo')) return new Response(JSON.stringify({ prices: [{ title_id: 70010000033132, sales_status: 'onsale', regular_price: { currency: 'EUR', raw_value: '24.99' } }] }))
+      return new Response('{}', { status: 404 })
+    }) as typeof fetch
+    let ahora = 0
+    const t = new PreciosTiendas(pedir, () => ahora)
+    const donde = new Map([
+      [10, { titulo: 'MindsEye', gog: [{ id: '1922826619', url: 'https://www.gog.com/es/game/mindseye' }], microsoft: [], nintendo: null }],
+      [11, { titulo: 'Hades', gog: [], microsoft: [], nintendo: 'switch' as const }]
+    ])
+    const r = await t.de(donde)
+    igual(
+      [r[10].map((p) => p.tienda + p.final), r[11].map((p) => p.tienda + p.final)],
+      [['gog3549'], ['nintendo2499']],
+      'precios de cada tienda por juego'
+    )
+    const antes = pedidas.length
+    await t.de(donde)
+    igual(pedidas.length, antes, 'una hora sin volver a preguntar')
+    ahora = 2 * 60 * 60 * 1000
+    caido = true
+    const sinRed = await t.de(donde)
+    igual([sinRed[10], sinRed[11]], [[], []], 'sin red, sin precios y sin fallar')
+    caido = false
+    await t.de(donde)
+    igual(pedidas.length > antes + 3, true, 'lo fallido se vuelve a pedir')
+  }
+
   // ── Horas jugadas en Steam ─────────────────────────────
   igual(
     [textoJugado(0), textoJugado(45), textoJugado(90), textoJugado(125), textoJugado(2290)],
@@ -366,13 +487,13 @@ async function principal(): Promise<void> {
     'enlace de GG.deals en su versión de España'
   )
   igual(
-    leerPrecioClaves({ url: 'https://gg.deals/game/hades/', prices: { currentKeyshops: '8.62', currency: 'EUR' } }),
-    { tipo: 'precio', actual: 862, moneda: 'EUR', url: 'https://gg.deals/es/game/hades/' },
-    'precio de claves'
+    leerPrecioClaves({ url: 'https://gg.deals/game/hades/', prices: { currentKeyshops: '8.62', currentRetail: '24.99', currency: 'EUR' } }),
+    { tipo: 'precio', actual: 862, oficial: 2499, moneda: 'EUR', url: 'https://gg.deals/es/game/hades/' },
+    'precio de claves y el oficial más bajo'
   )
   igual(
     leerPrecioClaves({ url: 'https://gg.deals/game/x/', prices: { currentKeyshops: null, currency: 'EUR' } }),
-    { tipo: 'sin-ofertas', url: 'https://gg.deals/es/game/x/' },
+    { tipo: 'sin-ofertas', oficial: null, moneda: 'EUR', url: 'https://gg.deals/es/game/x/' },
     'sin ofertas de claves'
   )
   igual([leerPrecioClaves(null), leerPrecioClaves({ url: 'https://malo.com/' })], [{ tipo: 'no-esta' }, { tipo: 'no-esta' }], 'GG.deals no lo tiene')

@@ -1,3 +1,5 @@
+import { PreciosTiendas, enlaceDeTienda } from './tiendas'
+import type { DondeSeVende } from '@shared/tiendas'
 import { ipcMain, shell } from 'electron'
 import type { Estanteria } from './estanteria'
 import { descargarActualizacion, estadoActualizacion, instalarActualizacion } from './actualizaciones'
@@ -25,7 +27,7 @@ import {
   estadoCalendario,
   pedirSincronizacion
 } from './calendario'
-import type { DatosJuego, EntradaApunte, EstadoCuentaSteam, HorasJugadas, EstadoGgDeals, EstadoIgdb, PrecioClaves, PrecioSteam, Resultado, Salida } from '@shared/tipos'
+import type { DatosJuego, EntradaApunte, EstadoCuentaSteam, HorasJugadas, EstadoGgDeals, EstadoIgdb, PrecioClaves, PrecioSteam, PrecioTienda, Resultado, Salida } from '@shared/tipos'
 
 interface Sobre<T> {
   ok: boolean
@@ -203,6 +205,17 @@ export function registrarIpc(estanteria: Estanteria, cifrador: Cifrador, mostrar
     return fuera
   }
   atender('precios:claves', preciosClaves)
+
+  // GOG, Microsoft Store y la eShop de Nintendo, según dónde diga IGDB que se vende.
+  const tiendas = new PreciosTiendas()
+  const dondeEnMemoria = new Map<number, DondeSeVende>()
+  atender('precios:tiendas', async (ids: number[]): Promise<Record<number, PrecioTienda[]>> => {
+    const limpios = [...new Set((Array.isArray(ids) ? ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 500)
+    const faltan = limpios.filter((id) => !dondeEnMemoria.has(id))
+    if (faltan.length) for (const [id, d] of await igdb.tiendas(faltan)) dondeEnMemoria.set(id, d)
+    const conocidos = new Map(limpios.flatMap((id) => (dondeEnMemoria.has(id) ? [[id, dondeEnMemoria.get(id)!] as const] : [])))
+    return tiendas.de(conocidos)
+  })
   iniciarRebajas(estanteria, { steam: preciosSteam, claves: preciosClaves }, mostrarVentana)
 
   // Horas jugadas, de la biblioteca de Steam.
@@ -258,6 +271,11 @@ export function registrarIpc(estanteria: Estanteria, cifrador: Cifrador, mostrar
     const id = Number(steamId)
     if (!Number.isInteger(id) || id <= 0) throw new Error('ENLACE NO PERMITIDO.')
     await shell.openExternal(`https://store.steampowered.com/app/${id}/`)
+  })
+  atender('enlace:tienda', async (url: string) => {
+    const u = texto(url, 300)
+    if (!enlaceDeTienda(u)) throw new Error('ENLACE NO PERMITIDO.')
+    await shell.openExternal(u)
   })
   atender('enlace:ggdeals', async (url: string) => {
     const u = texto(url, 300)

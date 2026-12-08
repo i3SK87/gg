@@ -1,3 +1,4 @@
+import { type DondeSeVende, type TiendasIgdb, consultaTiendas, dondeSeVende } from '@shared/tiendas'
 import { consultaBusqueda, consultaPorId, consultaSteam, interpretar, steamIdDe, type EnlacesIgdb, type JuegoIgdb } from '@shared/igdb'
 import { porFechaDeSalida } from '@shared/juegos'
 import type { DatosJuego } from '@shared/tipos'
@@ -105,6 +106,15 @@ export class ClienteIgdb {
   }
 
   /** El número de Steam de cada juego (null si no está en Steam). De 500 en 500, el máximo de IGDB. */
+  /** Dónde se vende cada juego (GOG, Microsoft Store, Switch), para los precios. */
+  async tiendas(igdbIds: number[]): Promise<Map<number, DondeSeVende>> {
+    const fuera = new Map<number, DondeSeVende>()
+    for (let i = 0; i < igdbIds.length; i += 500) {
+      for (const j of await this.consultar<TiendasIgdb>(consultaTiendas(igdbIds.slice(i, i + 500)))) fuera.set(j.id, dondeSeVende(j))
+    }
+    return fuera
+  }
+
   async steamIds(igdbIds: number[]): Promise<Map<number, number | null>> {
     const fuera = new Map<number, number | null>()
     for (let i = 0; i < igdbIds.length; i += 500) {

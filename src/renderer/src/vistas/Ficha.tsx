@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { ESTADOS, NOTA_MAX, noHaSalido, notaPedida, notaPermitida, textoJugado, textoSalida } from '@shared/juegos'
-import type { Apunte, Estado, EstadoCuentaSteam, EstadoGgDeals, HorasJugadas, PrecioClaves, PrecioSteam } from '@shared/tipos'
+import { dinero, ESTADOS, NOTA_MAX, noHaSalido, notaPedida, notaPermitida, textoJugado, textoSalida } from '@shared/juegos'
+import type { Apunte, Estado, EstadoCuentaSteam, EstadoGgDeals, HorasJugadas, PrecioClaves, PrecioSteam, PrecioTienda } from '@shared/tipos'
+import { NOMBRE_TIENDA } from '@shared/tiendas'
 import type { FichaAbierta } from '../App'
 import { Portada } from '../piezas/Portada'
 import { ElegirNota } from '../piezas/Puntos'
-import { ClavesLargo, PrecioLargo } from '../piezas/Precio'
+import { ClavesLargo, PrecioLargo, TiendaLargo } from '../piezas/Precio'
 
 /** El precio de Steam de un juego, pedido al abrir la ficha en la wishlist. */
 /** Las horas jugadas, de tu biblioteca de Steam. */
@@ -40,6 +41,24 @@ function usePrecioSteam(igdbId: number, activo: boolean): { precio: PrecioSteam 
     }
   }, [igdbId, activo, precio])
   return { precio, error }
+}
+
+/** Los precios en GOG, Microsoft Store y la eShop de Nintendo. */
+function usePreciosTiendas(igdbId: number, activo: boolean): { tiendas: PrecioTienda[] | undefined; error: string | null } {
+  const [tiendas, setTiendas] = useState<PrecioTienda[] | undefined>(undefined)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    if (!activo || tiendas) return
+    let vivo = true
+    window.gg.precios.tiendas([igdbId]).then(
+      (r) => vivo && setTiendas(r[igdbId] ?? []),
+      (e: Error) => vivo && setError(e.message)
+    )
+    return () => {
+      vivo = false
+    }
+  }, [igdbId, activo, tiendas])
+  return { tiendas, error }
 }
 
 /** El precio en tiendas de claves, si GG.deals está conectado. */
@@ -103,6 +122,7 @@ export function Ficha({
   // Las horas jugadas, de los que ya han salido y no están en la wishlist.
   const conHoras = !sinSalir && estado !== 'wishlist'
   const { horas, error: errorHoras } = useHoras(datos.igdbId, conHoras && !!steam?.configurado)
+  const { tiendas, error: errorTiendas } = usePreciosTiendas(datos.igdbId, estado === 'wishlist')
   const { precio: claves, error: errorClaves } = usePrecioClaves(datos.igdbId, estado === 'wishlist' && !!ggdeals?.configurado)
 
   useEffect(() => {
@@ -261,6 +281,28 @@ export function Ficha({
                     </button>
                   )}
                 </div>
+                {!tiendas && (
+                  <div className="linea">
+                    <span className="rotulo-tienda">TIENDAS</span>
+                    <span className="precio-nota">{errorTiendas ?? 'MIRANDO_'}</span>
+                  </div>
+                )}
+                {tiendas?.map((t) => (
+                  <div className="linea" key={t.tienda}>
+                    <span className="rotulo-tienda">{NOMBRE_TIENDA[t.tienda]}</span>
+                    <TiendaLargo precio={t} />
+                    <button type="button" className="boton aparte" onClick={() => abrir(() => window.gg.abrirTienda(t.url))}>
+                      VER EN {NOMBRE_TIENDA[t.tienda]}
+                    </button>
+                  </div>
+                ))}
+                {/* La tienda oficial más barata según GG.deals: incluye Epic, que no tiene API. */}
+                {claves && claves.tipo !== 'no-esta' && claves.oficial !== null && (
+                  <div className="linea">
+                    <span className="rotulo-tienda">OFICIAL</span>
+                    <span className="precio hud">{dinero(claves.oficial, claves.moneda)}</span>
+                  </div>
+                )}
                 <div className="linea">
                   <span className="rotulo-tienda">GG.DEALS</span>
                   {ggdeals?.configurado ? (

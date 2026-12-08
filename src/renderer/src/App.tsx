@@ -10,6 +10,7 @@ import type {
   Orden,
   PrecioClaves,
   PrecioSteam,
+  PrecioTienda,
   Resultado
 } from '@shared/tipos'
 import { Estanteria } from './vistas/Estanteria'
@@ -41,6 +42,7 @@ export function App(): React.JSX.Element {
   const [filtro, setFiltro] = useState<Filtro>('todo')
   const [precios, setPrecios] = useState<Record<number, PrecioSteam>>({})
   const [claves, setClaves] = useState<Record<number, PrecioClaves>>({})
+  const [tiendas, setTiendas] = useState<Record<number, PrecioTienda[]>>({})
   const [ggdeals, setGgdeals] = useState<EstadoGgDeals | null>(null)
   const [cuentaSteam, setCuentaSteam] = useState<EstadoCuentaSteam | null>(null)
   /** Las pantallas de conectar se abren encima de la ficha, que sigue montada debajo. */
@@ -99,6 +101,20 @@ export function App(): React.JSX.Element {
     }
   }, [juegos, claves, ggdeals])
 
+  // Y en GOG, Microsoft Store y la eShop de Nintendo.
+  useEffect(() => {
+    const ids = (juegos ?? []).filter((j) => j.estado === 'wishlist' && !tiendas[j.igdbId]).map((j) => j.igdbId)
+    if (!ids.length) return
+    let vivo = true
+    window.gg.precios.tiendas(ids).then(
+      (r) => vivo && setTiendas((p) => ({ ...p, ...r })),
+      () => {}
+    )
+    return () => {
+      vivo = false
+    }
+  }, [juegos, tiendas])
+
   // Al volver de una ficha, los resultados tienen que enseñar el apunte nuevo.
   const marcarEnBusqueda = useCallback((igdbId: number, apunte: Apunte | null) => {
     setBusqueda((b) =>
@@ -150,6 +166,7 @@ export function App(): React.JSX.Element {
           filtro={filtro}
           precios={precios}
           claves={claves}
+          tiendas={tiendas}
           onOrden={setOrden}
           onFiltro={setFiltro}
           onBuscar={irABuscar}

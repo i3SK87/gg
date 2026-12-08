@@ -879,3 +879,8 @@ textarea::placeholder {
     text-overflow: ellipsis;
   }
 }
+
+/* El completado, en verde eléctrico. */
+.juego .marca.completado {
+  color: #39ff14;
+}

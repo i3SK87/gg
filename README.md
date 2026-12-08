@@ -6,10 +6,12 @@ de 1 a 5 y un comentario. Los datos (año, estudio, sistemas, portada) vienen de
 
 - **Estados.** Cada juego está COMPLETADO, PENDIENTE, en DROP o en la WISHLIST.
   Solo se valoran los completados. El inventario se filtra por estado.
-- **Precios de la wishlist.** El de Steam España, leído de su tienda, y el más
-  bajo de las tiendas de claves según [GG.deals](https://gg.deals), solo con
-  claves que se activan en España (EU y GLOBAL). GG.deals pide una clave de su
-  API, gratis, que se guarda cifrada como la de Twitch.
+- **Precios de la wishlist.** En la ficha, los de España en Steam, GOG,
+  Microsoft Store (versión de PC) y la eShop de Nintendo; y, según
+  [GG.deals](https://gg.deals), la tienda oficial más barata (Epic incluida) y
+  la tienda de claves más barata, solo con claves que se activan en España (EU
+  y GLOBAL). En el inventario, solo el más barato de todos. GG.deals pide una
+  clave de su API, gratis, que se guarda cifrada como la de Twitch.
 - **Búsqueda.** Solo juegos oficiales (con distribuidora y con votos o
   expectación en IGDB), sin DLC, expansiones ni mods, del más nuevo al más viejo.
 - **Juegos sin salir.** Muestran su fecha (la primera en PC o Switch 2) y solo
@@ -37,7 +39,8 @@ de 1 a 5 y un comentario. Los datos (año, estudio, sistemas, portada) vienen de
 GG no tiene servidor: todo se guarda en tu equipo, en `%APPDATA%GG`, y solo
 habla con los servicios que usas.
 
-- **IGDB, Steam y GG.deals**: GG les pide datos y precios de juegos. A IGDB y
+- **IGDB, Steam, GG.deals, GOG, Microsoft y Nintendo**: GG les pide datos y
+  precios de juegos. A IGDB y
   GG.deals les manda tus claves para identificarse; a ninguno le manda tu
   inventario. Si conectas tu cuenta de Steam, GG lee tu biblioteca para las
   horas jugadas.

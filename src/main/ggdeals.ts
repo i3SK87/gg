@@ -22,6 +22,7 @@ interface JuegoGgDeals {
   url?: string
   prices?: {
     currentKeyshops?: string | null
+    currentRetail?: string | null
     currency?: string
   }
 }
@@ -42,8 +43,10 @@ export function leerPrecioClaves(j: JuegoGgDeals | null | undefined): PrecioClav
   if (!j || typeof j.url !== 'string' || !j.url.startsWith('https://gg.deals/')) return { tipo: 'no-esta' }
   const url = urlEspana(j.url)
   const actual = centimos(j.prices?.currentKeyshops)
-  if (actual === null) return { tipo: 'sin-ofertas', url }
-  return { tipo: 'precio', actual, moneda: j.prices?.currency || 'EUR', url }
+  const oficial = centimos(j.prices?.currentRetail)
+  const moneda = j.prices?.currency || 'EUR'
+  if (actual === null) return { tipo: 'sin-ofertas', oficial, moneda, url }
+  return { tipo: 'precio', actual, oficial, moneda, url }
 }
 
 export class PreciosClaves {

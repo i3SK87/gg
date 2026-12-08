@@ -1,11 +1,11 @@
 import { useMemo } from 'react'
 import { AvisosCalendario } from '../piezas/AvisosCalendario'
 import { ESTADOS, contarJuegos, filtrar, noHaSalido, nombreEstado, ordenar, textoSalida } from '@shared/juegos'
-import type { Filtro, JuegoApuntado, Orden, PrecioClaves, PrecioSteam } from '@shared/tipos'
+import type { Filtro, JuegoApuntado, Orden, PrecioClaves, PrecioSteam, PrecioTienda } from '@shared/tipos'
 import { Portada } from '../piezas/Portada'
 import { Rotulo } from '../piezas/Rotulo'
 import { Puntos } from '../piezas/Puntos'
-import { ClavesCorto, PrecioCorto } from '../piezas/Precio'
+import { MasBaratoCorto } from '../piezas/Precio'
 import { Actualizacion } from '../piezas/Actualizacion'
 
 const ORDENES: { id: Orden; nombre: string }[] = [
@@ -23,6 +23,7 @@ export function Estanteria({
   filtro,
   precios,
   claves,
+  tiendas,
   onOrden,
   onFiltro,
   onBuscar,
@@ -35,6 +36,8 @@ export function Estanteria({
   precios: Record<number, PrecioSteam>
   /** Precio más bajo en tiendas de claves de la wishlist, por id de IGDB. */
   claves: Record<number, PrecioClaves>
+  /** Precios en GOG, Microsoft Store y eShop de la wishlist, por id de IGDB. */
+  tiendas: Record<number, PrecioTienda[]>
   onOrden: (o: Orden) => void
   onFiltro: (f: Filtro) => void
   onBuscar: () => void
@@ -117,8 +120,7 @@ export function Estanteria({
                 {j.nota !== null && <Puntos nota={j.nota} />}
                 {filtro === 'todo' && <span className={`marca ${j.estado}`}>{nombreEstado(j.estado)}</span>}
                 {j.salida && noHaSalido(j.salida) && <Rotulo texto={`FECHA DE SALIDA: ${textoSalida(j.salida)}`} className="marca" />}
-                {j.estado === 'wishlist' && <PrecioCorto precio={precios[j.igdbId]} />}
-                {j.estado === 'wishlist' && <ClavesCorto precio={claves[j.igdbId]} />}
+                {j.estado === 'wishlist' && <MasBaratoCorto steam={precios[j.igdbId]} claves={claves[j.igdbId]} tiendas={tiendas[j.igdbId]} />}
               </button>
             ))}
           </div>

@@ -1,15 +1,36 @@
 import { dinero } from '@shared/juegos'
-import type { PrecioClaves, PrecioSteam } from '@shared/tipos'
+import { masBarato } from '@shared/tiendas'
+import type { PrecioClaves, PrecioSteam, PrecioTienda } from '@shared/tipos'
+import { Rotulo } from './Rotulo'
 
-/** El precio de Steam en una línea, para la rejilla del inventario. */
-export function PrecioCorto({ precio }: { precio: PrecioSteam | undefined }): React.JSX.Element | null {
-  if (!precio) return null
-  if (precio.tipo === 'no-esta') return <span className="precio-corto">NO ESTÁ EN STEAM</span>
-  if (precio.tipo === 'sin-precio') return <span className="precio-corto">STEAM: SIN PRECIO</span>
+/** Solo el precio más barato de todas las tiendas, en una línea, para la rejilla. */
+export function MasBaratoCorto({
+  steam,
+  claves,
+  tiendas
+}: {
+  steam: PrecioSteam | undefined
+  claves: PrecioClaves | undefined
+  tiendas: PrecioTienda[] | undefined
+}): React.JSX.Element | null {
+  const mejor = masBarato(steam, claves, tiendas)
+  if (!mejor) return steam && tiendas ? <span className="precio-corto">SIN PRECIO</span> : null
+  const descuento = mejor.inicial > mejor.final ? Math.round((1 - mejor.final / mejor.inicial) * 100) : 0
+  return <Rotulo className="precio-corto" texto={`${mejor.rotulo} ${dinero(mejor.final, mejor.moneda)}${descuento > 0 ? ` −${descuento}%` : ''}`} />
+}
+
+/** El precio de una tienda oficial con el de antes tachado si hay rebaja, para la ficha. */
+export function TiendaLargo({ precio }: { precio: PrecioTienda }): React.JSX.Element {
+  const descuento = precio.inicial > precio.final ? Math.round((1 - precio.final / precio.inicial) * 100) : 0
   return (
-    <span className="precio-corto">
-      STEAM {dinero(precio.final, precio.moneda)}
-      {precio.descuento > 0 && <span className="descuento"> −{precio.descuento}%</span>}
+    <span className="precio hud">
+      {dinero(precio.final, precio.moneda)}
+      {descuento > 0 && (
+        <>
+          <span className="descuento">−{descuento}%</span>
+          <s className="antes">{dinero(precio.inicial, precio.moneda)}</s>
+        </>
+      )}
     </span>
   )
 }
@@ -37,12 +58,6 @@ export function PrecioLargo({
       )}
     </span>
   )
-}
-
-/** El precio más bajo en tiendas de claves, en una línea, para la rejilla. */
-export function ClavesCorto({ precio }: { precio: PrecioClaves | undefined }): React.JSX.Element | null {
-  if (!precio || precio.tipo !== 'precio') return null
-  return <span className="precio-corto">CLAVES {dinero(precio.actual, precio.moneda)}</span>
 }
 
 /** El precio más bajo en tiendas de claves, para la ficha. */
