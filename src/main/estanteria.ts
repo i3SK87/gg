@@ -47,7 +47,32 @@ const MIGRACIONES: string[] = [
    INSERT INTO juegos_2 (igdb_id, titulo, anio, estudios, plataformas, portada_id, estado, nota, comentario, apuntado, actualizado)
      SELECT igdb_id, titulo, anio, estudios, plataformas, portada_id, 'completado', nota, comentario, apuntado, actualizado FROM juegos;
    DROP TABLE juegos;
-   ALTER TABLE juegos_2 RENAME TO juegos;`
+   ALTER TABLE juegos_2 RENAME TO juegos;`,
+  // 3: «jugando» pasa a llamarse «pendiente», y el «pendiente» de antes
+  // (lo que se quiere jugar), «wishlist».
+  `CREATE TABLE juegos_3 (
+     igdb_id      INTEGER PRIMARY KEY,
+     titulo       TEXT NOT NULL,
+     anio         INTEGER,
+     estudios     TEXT NOT NULL DEFAULT '[]',
+     plataformas  TEXT NOT NULL DEFAULT '[]',
+     portada_id   TEXT,
+     estado       TEXT NOT NULL DEFAULT 'completado'
+                  CHECK (estado IN ('completado', 'pendiente', 'wishlist', 'drop')),
+     nota         INTEGER CHECK (nota IS NULL OR nota BETWEEN 1 AND 5),
+     comentario   TEXT NOT NULL DEFAULT '',
+     apuntado     TEXT NOT NULL,
+     actualizado  TEXT NOT NULL,
+     steam_id     INTEGER,
+     steam_mirado INTEGER NOT NULL DEFAULT 0
+   );
+   INSERT INTO juegos_3
+     SELECT igdb_id, titulo, anio, estudios, plataformas, portada_id,
+            CASE estado WHEN 'pendiente' THEN 'wishlist' WHEN 'jugando' THEN 'pendiente' ELSE estado END,
+            nota, comentario, apuntado, actualizado, steam_id, steam_mirado
+     FROM juegos;
+   DROP TABLE juegos;
+   ALTER TABLE juegos_3 RENAME TO juegos;`
 ]
 
 interface Fila {
@@ -171,8 +196,8 @@ export class Estanteria {
       throw new Error(
         estado === 'completado'
           ? 'UN JUEGO COMPLETADO NECESITA NOTA, DEL 1 AL 5.'
-          : estado === 'pendiente'
-            ? 'UN JUEGO PENDIENTE NO LLEVA NOTA.'
+          : estado === 'wishlist'
+            ? 'UN JUEGO EN LA WISHLIST NO LLEVA NOTA.'
             : 'LA NOTA VA DEL 1 AL 5.'
       )
     }

@@ -116,22 +116,22 @@ async function principal(): Promise<void> {
 
   // ── Estados ────────────────────────────────────────────
   igual(
-    [notaPermitida('completado', 4), notaPermitida('completado', null), notaPermitida('pendiente', null), notaPermitida('pendiente', 3)],
+    [notaPermitida('completado', 4), notaPermitida('completado', null), notaPermitida('wishlist', null), notaPermitida('wishlist', 3)],
     [true, false, true, false],
-    'completado pide nota; pendiente no la admite'
+    'completado pide nota; wishlist no la admite'
   )
   igual(
-    [notaPermitida('jugando', null), notaPermitida('jugando', 2), notaPermitida('drop', null), notaPermitida('drop', 6)],
+    [notaPermitida('pendiente', null), notaPermitida('pendiente', 2), notaPermitida('drop', null), notaPermitida('drop', 6)],
     [true, true, true, false],
-    'jugando y drop: nota opcional'
+    'pendiente y drop: nota opcional'
   )
   const mezcla = [
     juego(1, 'Celeste', { nota: 5 }),
-    juego(2, 'Doom', { estado: 'pendiente', nota: null }),
+    juego(2, 'Doom', { estado: 'wishlist', nota: null }),
     juego(3, 'Anthem', { estado: 'drop', nota: null }),
-    juego(4, 'Hades', { estado: 'jugando', nota: 4 })
+    juego(4, 'Hades', { estado: 'pendiente', nota: 4 })
   ]
-  igual(titulos(filtrar(mezcla, 'pendiente')), ['Doom'], 'filtro por estado')
+  igual(titulos(filtrar(mezcla, 'wishlist')), ['Doom'], 'filtro por estado')
   igual(filtrar(mezcla, 'todo').length, 4, 'filtro todo')
   igual(titulos(ordenar(mezcla, 'nota')), ['Celeste', 'Hades', 'Anthem', 'Doom'], 'orden por nota: sin nota al final')
   igual(dinero(2450).replace(/\s/g, ' '), '24,50 €', 'precio en euros')
@@ -240,16 +240,16 @@ async function principal(): Promise<void> {
 
   await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'completado', nota: 6, comentario: '' }), 'DEL 1 AL 5', 'nota 6, rechazada')
   await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'completado', nota: null, comentario: '' }), 'NECESITA NOTA', 'completado sin nota, rechazado')
-  await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'pendiente', nota: 3, comentario: '' }), 'NO LLEVA NOTA', 'pendiente con nota, rechazado')
+  await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'wishlist', nota: 3, comentario: '' }), 'NO LLEVA NOTA', 'wishlist con nota, rechazado')
   await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'roto' as never, nota: null, comentario: '' }), 'ESTADO', 'estado raro, rechazado')
   await falla(() => e.apuntar({ datos: datos(0, 'X'), estado: 'completado', nota: 3, comentario: '' }), 'id de IGDB', 'id 0, rechazado')
 
-  e.apuntar({ datos: datos(20, 'Hades', { portadaId: 'co2hds' }), estado: 'jugando', nota: null, comentario: '' })
-  e.apuntar({ datos: datos(21, 'Doom'), estado: 'pendiente', nota: null, comentario: '' })
-  igual([e.obtener(20)?.estado, e.obtener(20)?.nota, e.obtener(21)?.estado], ['jugando', null, 'pendiente'], 'jugando sin nota y pendiente')
+  e.apuntar({ datos: datos(20, 'Hades', { portadaId: 'co2hds' }), estado: 'pendiente', nota: null, comentario: '' })
+  e.apuntar({ datos: datos(21, 'Doom'), estado: 'wishlist', nota: null, comentario: '' })
+  igual([e.obtener(20)?.estado, e.obtener(20)?.nota, e.obtener(21)?.estado], ['pendiente', null, 'wishlist'], 'pendiente sin nota y wishlist')
   igual(
     [...e.apuntes([10, 20, 30]).entries()],
-    [[10, { estado: 'completado', nota: 4 }], [20, { estado: 'jugando', nota: null }]],
+    [[10, { estado: 'completado', nota: 4 }], [20, { estado: 'pendiente', nota: null }]],
     'apuntes de los que ya están'
   )
   igual([...e.apuntes([]).entries()], [], 'apuntes de nada')
@@ -292,6 +292,32 @@ async function principal(): Promise<void> {
     const b = m.obtener(7)
     igual([b?.titulo, b?.estado, b?.nota, b?.comentario, b?.plataformas], ['Braid', 'completado', 4, 'Bien', ['PC']], 'migración: lo de antes, completado')
     igual(m.ajuste('igdb.clientId'), 'abc', 'migración: los ajustes siguen')
+    m.cerrar()
+  }
+
+  // Una base de la 0.2 (versión 2): «jugando» pasa a «pendiente» y «pendiente» a «wishlist».
+  {
+    const v2 = join(carpeta(), 'gg.db')
+    const db = new DatabaseSync(v2)
+    db.exec(`CREATE TABLE juegos (igdb_id INTEGER PRIMARY KEY, titulo TEXT NOT NULL, anio INTEGER, estudios TEXT NOT NULL DEFAULT '[]',
+      plataformas TEXT NOT NULL DEFAULT '[]', portada_id TEXT,
+      estado TEXT NOT NULL DEFAULT 'completado' CHECK (estado IN ('completado', 'jugando', 'pendiente', 'drop')),
+      nota INTEGER CHECK (nota IS NULL OR nota BETWEEN 1 AND 5), comentario TEXT NOT NULL DEFAULT '',
+      apuntado TEXT NOT NULL, actualizado TEXT NOT NULL, steam_id INTEGER, steam_mirado INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL);
+      INSERT INTO juegos VALUES (1, 'A', NULL, '[]', '[]', NULL, 'jugando', 3, '', 'x', 'x', NULL, 0);
+      INSERT INTO juegos VALUES (2, 'B', NULL, '[]', '[]', NULL, 'pendiente', NULL, '', 'x', 'x', 1145360, 1);
+      INSERT INTO juegos VALUES (3, 'C', NULL, '[]', '[]', NULL, 'drop', NULL, '', 'x', 'x', NULL, 0);
+      INSERT INTO juegos VALUES (4, 'D', NULL, '[]', '[]', NULL, 'completado', 5, '', 'x', 'x', NULL, 0);
+      PRAGMA user_version = 2;`)
+    db.close()
+    const m = new Estanteria(v2)
+    igual(
+      m.lista().sort((x, y) => x.igdbId - y.igdbId).map((j) => [j.estado, j.nota]),
+      [['pendiente', 3], ['wishlist', null], ['drop', null], ['completado', 5]],
+      'migración 3: jugando → pendiente, pendiente → wishlist'
+    )
+    igual(m.steamGuardado([2]).get(2), 1145360, 'migración 3: el número de Steam sigue')
     m.cerrar()
   }
 

@@ -4,9 +4,9 @@ Diario de juegos para Windows: lo que has jugado y qué te ha parecido, con nota
 de 1 a 5 y un comentario. Los datos (año, estudio, sistemas, portada) vienen de
 [IGDB](https://www.igdb.com).
 
-- **Estados.** Cada juego está COMPLETADO (con nota), JUGANDO o en DROP (nota
-  opcional), o PENDIENTE (sin nota). El inventario se filtra por estado.
-- **Precios de los pendientes.** El de Steam España, leído de su tienda. Instant
+- **Estados.** Cada juego está COMPLETADO (con nota), PENDIENTE o en DROP (nota
+  opcional), o en la WISHLIST (sin nota). El inventario se filtra por estado.
+- **Precios de la wishlist.** El de Steam España, leído de su tienda. Instant
   Gaming no deja leer su búsqueda desde fuera: GG abre su búsqueda con el título.
 
 - **Local.** El inventario vive en `%APPDATA%\GG\gg.db` (SQLite) y las portadas

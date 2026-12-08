@@ -6,7 +6,7 @@ import { Portada } from '../piezas/Portada'
 import { ElegirNota } from '../piezas/Puntos'
 import { PrecioLargo } from '../piezas/Precio'
 
-/** El precio de Steam de un juego, pedido al abrir la ficha en pendiente. */
+/** El precio de Steam de un juego, pedido al abrir la ficha en la wishlist. */
 function usePrecioSteam(igdbId: number, activo: boolean): { precio: PrecioSteam | undefined; error: string | null } {
   const [precio, setPrecio] = useState<PrecioSteam | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
@@ -44,10 +44,10 @@ export function Ficha({
   const [confirmarQuitar, setConfirmarQuitar] = useState(false)
 
   const pedida = notaPedida(estado)
-  // En pendiente la nota no se ve ni se guarda, pero no se olvida por si se vuelve atrás.
+  // En la wishlist la nota no se ve ni se guarda, pero no se olvida por si se vuelve atrás.
   const notaFinal = pedida === 'ninguna' ? null : nota
   const valida = notaPermitida(estado, notaFinal)
-  const { precio, error: errorPrecio } = usePrecioSteam(datos.igdbId, estado === 'pendiente')
+  const { precio, error: errorPrecio } = usePrecioSteam(datos.igdbId, estado === 'wishlist')
 
   useEffect(() => {
     const alPulsar = (e: KeyboardEvent): void => {
@@ -163,7 +163,7 @@ export function Ficha({
               </div>
             )}
 
-            {estado === 'pendiente' && (
+            {estado === 'wishlist' && (
               <div className="precios">
                 <div className="linea">
                   <span className="rotulo-tienda">STEAM</span>
@@ -188,7 +188,7 @@ export function Ficha({
               <textarea
                 rows={3}
                 value={comentario}
-                placeholder={estado === 'pendiente' ? 'POR QUÉ LO QUIERES JUGAR_' : 'QUÉ TE HA PARECIDO_'}
+                placeholder={estado === 'wishlist' ? 'POR QUÉ LO QUIERES JUGAR_' : 'QUÉ TE HA PARECIDO_'}
                 onChange={(e) => setComentario(e.target.value)}
               />
             </label>

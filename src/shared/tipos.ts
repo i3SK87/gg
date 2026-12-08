@@ -13,7 +13,7 @@ export interface DatosJuego {
 }
 
 /** En qué punto está un juego. */
-export type Estado = 'completado' | 'jugando' | 'pendiente' | 'drop'
+export type Estado = 'completado' | 'pendiente' | 'wishlist' | 'drop'
 
 /** Lo que se ve en el inventario: todo, o un estado. */
 export type Filtro = 'todo' | Estado
@@ -23,7 +23,7 @@ export interface JuegoApuntado extends DatosJuego {
   estado: Estado
   /**
    * De 1 a 5, en redondeles enteros. Obligatoria si está completado, opcional
-   * jugando o en drop, y nunca en pendiente.
+   * pendiente o en drop, y nunca en la wishlist.
    */
   nota: number | null
   comentario: string

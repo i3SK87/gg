@@ -28,7 +28,7 @@ export function Estanteria({
   juegos: JuegoApuntado[] | null
   orden: Orden
   filtro: Filtro
-  /** Precio de Steam de los pendientes, por id de IGDB. */
+  /** Precio de Steam de los de la wishlist, por id de IGDB. */
   precios: Record<number, PrecioSteam>
   onOrden: (o: Orden) => void
   onFiltro: (f: Filtro) => void
@@ -109,7 +109,7 @@ export function Estanteria({
                 <span className="titulo">{j.titulo}</span>
                 {j.nota !== null && <Puntos nota={j.nota} />}
                 {filtro === 'todo' && j.estado !== 'completado' && <span className="marca">{nombreEstado(j.estado)}</span>}
-                {j.estado === 'pendiente' && <PrecioCorto precio={precios[j.igdbId]} />}
+                {j.estado === 'wishlist' && <PrecioCorto precio={precios[j.igdbId]} />}
               </button>
             ))}
           </div>

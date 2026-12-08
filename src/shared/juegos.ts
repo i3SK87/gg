@@ -11,8 +11,8 @@ export function notaValida(nota: unknown): nota is number {
 /** Los estados, en el orden en que salen en pantalla, con su nombre. */
 export const ESTADOS: { id: Estado; nombre: string }[] = [
   { id: 'completado', nombre: 'COMPLETADO' },
-  { id: 'jugando', nombre: 'JUGANDO' },
   { id: 'pendiente', nombre: 'PENDIENTE' },
+  { id: 'wishlist', nombre: 'WISHLIST' },
   { id: 'drop', nombre: 'DROP' }
 ]
 
@@ -27,7 +27,7 @@ export function nombreEstado(e: Estado): string {
 /** Qué nota admite cada estado. */
 export function notaPedida(estado: Estado): 'obligatoria' | 'opcional' | 'ninguna' {
   if (estado === 'completado') return 'obligatoria'
-  if (estado === 'pendiente') return 'ninguna'
+  if (estado === 'wishlist') return 'ninguna'
   return 'opcional'
 }
 

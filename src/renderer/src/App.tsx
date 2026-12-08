@@ -43,10 +43,10 @@ export function App(): React.JSX.Element {
     window.gg.igdb.estado().then(setIgdb, (e: Error) => setFallo(e.message))
   }, [recargar])
 
-  // Precio de Steam de los pendientes. Si falla (sin internet, sin IGDB), la
+  // Precio de Steam de los de la wishlist. Si falla (sin internet, sin IGDB), la
   // rejilla sale sin precio; la ficha enseña el porqué.
   useEffect(() => {
-    const ids = (juegos ?? []).filter((j) => j.estado === 'pendiente' && !precios[j.igdbId]).map((j) => j.igdbId)
+    const ids = (juegos ?? []).filter((j) => j.estado === 'wishlist' && !precios[j.igdbId]).map((j) => j.igdbId)
     if (!ids.length) return
     let vivo = true
     window.gg.precios.steam(ids).then(
