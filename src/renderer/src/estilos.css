@@ -884,3 +884,15 @@ textarea::placeholder {
 .juego .marca.completado {
   color: #39ff14;
 }
+
+/* Wishlist: corazón rosa eléctrico arriba a la derecha de la portada. */
+.portada .corazon {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 28px;
+  height: 24px;
+  fill: #ff2bd6;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 6px rgba(255, 43, 214, 0.7));
+  pointer-events: none;
+}

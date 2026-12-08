@@ -4,6 +4,7 @@ import { ESTADOS, contarJuegos, filtrar, noHaSalido, nombreEstado, ordenar, text
 import type { Filtro, JuegoApuntado, Orden, PrecioClaves, PrecioSteam, PrecioTienda } from '@shared/tipos'
 import { Portada } from '../piezas/Portada'
 import { Rotulo } from '../piezas/Rotulo'
+import { Corazon } from '../piezas/Corazon'
 import { Puntos } from '../piezas/Puntos'
 import { MasBaratoCorto } from '../piezas/Precio'
 import { Actualizacion } from '../piezas/Actualizacion'
@@ -15,8 +16,8 @@ const ORDENES: [{ id: Orden; nombre: string }, { id: Orden; nombre: string }][] 
     { id: 'valoracion-menos', nombre: 'VALORACIÓN −' }
   ],
   [
-    { id: 'fecha-tarde', nombre: 'FECHA: TARDE' },
-    { id: 'fecha-pronto', nombre: 'FECHA: PRONTO' }
+    { id: 'fecha-tarde', nombre: 'FECHA +' },
+    { id: 'fecha-pronto', nombre: 'FECHA −' }
   ],
   [
     { id: 'a-z', nombre: 'A-Z' },
@@ -127,10 +128,12 @@ export function Estanteria({
           <div className="rejilla">
             {visibles.map((j) => (
               <button key={j.igdbId} type="button" className="juego" onClick={() => onAbrir(j)}>
-                <Portada id={j.portadaId} titulo={j.titulo} />
+                <Portada id={j.portadaId} titulo={j.titulo}>
+                  {j.estado === 'wishlist' && <Corazon />}
+                </Portada>
                 <Rotulo texto={j.titulo} className="titulo" />
                 {j.nota !== null && <Puntos nota={j.nota} />}
-                {filtro === 'todo' && <span className={`marca ${j.estado}`}>{nombreEstado(j.estado)}</span>}
+                {filtro === 'todo' && j.estado !== 'wishlist' && <span className={`marca ${j.estado}`}>{nombreEstado(j.estado)}</span>}
                 {j.salida && noHaSalido(j.salida) && <Rotulo texto={`FECHA: ${textoSalida(j.salida)}`} className="marca" />}
                 {j.estado === 'wishlist' && <MasBaratoCorto steam={precios[j.igdbId]} claves={claves[j.igdbId]} tiendas={tiendas[j.igdbId]} />}
               </button>

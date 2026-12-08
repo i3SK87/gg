@@ -8,12 +8,15 @@ export function Portada({
   id,
   titulo,
   visor = true,
-  alt = ''
+  alt = '',
+  children
 }: {
   id: string | null
   titulo: string
   visor?: boolean
   alt?: string
+  /** Lo que va encima de la portada, como el corazón de la wishlist. */
+  children?: React.ReactNode
 }): React.JSX.Element {
   const [rota, setRota] = useState(false)
   return (
@@ -26,6 +29,7 @@ export function Portada({
         </div>
       )}
       {visor && <span className="visor" aria-hidden="true" />}
+      {children}
     </div>
   )
 }

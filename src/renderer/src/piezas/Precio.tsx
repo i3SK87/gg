@@ -14,7 +14,8 @@ export function MasBaratoCorto({
   tiendas: PrecioTienda[] | undefined
 }): React.JSX.Element | null {
   const mejor = masBarato(steam, claves, tiendas)
-  if (!mejor) return steam && tiendas ? <span className="precio-corto">SIN PRECIO</span> : null
+  // Sin precio en ninguna tienda (lo normal en lo que aún no tiene fecha), nada.
+  if (!mejor) return null
   const descuento = mejor.inicial > mejor.final ? Math.round((1 - mejor.final / mejor.inicial) * 100) : 0
   return <Rotulo className="precio-corto" texto={`${mejor.rotulo} ${dinero(mejor.final, mejor.moneda)}${descuento > 0 ? ` −${descuento}%` : ''}`} />
 }
