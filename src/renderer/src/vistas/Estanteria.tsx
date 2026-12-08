@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { AvisosCalendario } from '../piezas/AvisosCalendario'
-import { ESTADOS, aniosDe, contarJuegos, filtrar, filtrarPorAnio, noHaSalido, nombreEstado, ordenar, textoSalida } from '@shared/juegos'
+import { aniosDe, contarJuegos, filtrar, filtrarPorAnio, noHaSalido, nombreEstado, ordenar, textoSalida } from '@shared/juegos'
 import type { Filtro, FiltroAnio, JuegoApuntado, Orden, PrecioClaves, PrecioSteam, PrecioTienda } from '@shared/tipos'
 import { Portada } from '../piezas/Portada'
 import { Rotulo } from '../piezas/Rotulo'
@@ -33,7 +33,9 @@ const ORDENES: [Sentido, Sentido][] = [
   ]
 ]
 
-const FILTROS: { id: Filtro; nombre: string }[] = [{ id: 'todo', nombre: 'TODO' }, ...ESTADOS]
+/** En el inventario, DROP va antes que WISHLIST. */
+const ORDEN_FILTROS: Filtro[] = ['todo', 'pendiente', 'completado', 'drop', 'wishlist']
+const FILTROS: { id: Filtro; nombre: string }[] = ORDEN_FILTROS.map((id) => ({ id, nombre: id === 'todo' ? 'TODO' : nombreEstado(id) }))
 
 export function Estanteria({
   juegos,
@@ -79,6 +81,22 @@ export function Estanteria({
     uno.id === 'valoracion-mas' ? filtro === 'completado' || filtro === 'drop' : uno.id === 'precio-menos' ? filtro === 'wishlist' : true
   )
 
+  // PRECIO va antes que FECHA; el resto, después.
+  const boton = ([uno, otro]: [Sentido, Sentido]): React.JSX.Element => {
+    const activo = orden === uno.id || orden === otro.id
+    return (
+      <button
+        key={uno.id}
+        type="button"
+        className="boton"
+        aria-current={activo ? 'true' : undefined}
+        onClick={() => onOrden(orden === uno.id ? otro.id : orden === otro.id ? 'fecha' : uno.id)}
+      >
+        {orden === otro.id ? otro.nombre : orden === uno.id ? uno.nombre : (uno.reposo ?? uno.nombre)}
+      </button>
+    )
+  }
+
   return (
     <>
       <header className="cabecera">
@@ -97,6 +115,7 @@ export function Estanteria({
           <h1>INVENTARIO</h1>
           {delEstado.length > 1 && (
             <nav className="orden" aria-label="Orden">
+              {ordenes.filter(([uno]) => uno.id === 'precio-menos').map(boton)}
               {anios.length > 1 && (
                 <Desplegable<FiltroAnio>
                   rotulo="FECHA"
@@ -109,20 +128,7 @@ export function Estanteria({
                   onElegir={onAnio}
                 />
               )}
-              {ordenes.map(([uno, otro]) => {
-                const activo = orden === uno.id || orden === otro.id
-                return (
-                  <button
-                    key={uno.id}
-                    type="button"
-                    className="boton"
-                    aria-current={activo ? 'true' : undefined}
-                    onClick={() => onOrden(orden === uno.id ? otro.id : orden === otro.id ? 'fecha' : uno.id)}
-                  >
-                    {orden === otro.id ? otro.nombre : orden === uno.id ? uno.nombre : (uno.reposo ?? uno.nombre)}
-                  </button>
-                )
-              })}
+              {ordenes.filter(([uno]) => uno.id !== 'precio-menos').map(boton)}
             </nav>
           )}
         </div>
