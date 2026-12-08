@@ -43,7 +43,7 @@ export function Estanteria({
   return (
     <>
       <header className="cabecera">
-        <span className="logo hud">GG</span>
+        <span className="logo hud">GITGUD</span>
         <button type="button" className="boton" onClick={onBuscar}>
           BUSCAR JUEGO
         </button>

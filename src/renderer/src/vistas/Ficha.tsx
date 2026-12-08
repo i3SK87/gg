@@ -124,7 +124,7 @@ export function Ficha({
     <>
       <header className="cabecera">
         <button type="button" className="logo hud" aria-label="Volver al inventario" onClick={onInicio}>
-          GG
+          GITGUD
         </button>
         <button type="button" className="boton derecha" onClick={() => onCerrar()}>
           VOLVER

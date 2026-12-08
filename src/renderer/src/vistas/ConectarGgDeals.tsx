@@ -29,7 +29,7 @@ export function ConectarGgDeals({
     <>
       <header className="cabecera">
         <button type="button" className="logo hud" aria-label="Volver" onClick={onCerrar}>
-          GG
+          GITGUD
         </button>
         <button type="button" className="boton derecha" onClick={onCerrar}>
           CERRAR
