@@ -93,7 +93,7 @@ export class PreciosInstant {
         this.mapaHasta = this.ahora() + VIGENCIA_MS
         return p
       }
-      throw new ErrorInstant('SIN CONEXIÓN CON INSTANT GAMING.')
+      throw new ErrorInstant('SIN CONEXIÓN CON IG.')
     }
   }
 
@@ -150,7 +150,7 @@ export class PreciosInstant {
     }
     await Promise.all(Array.from({ length: Math.min(A_LA_VEZ, faltan.length) }, trabajar))
     // Si no ha salido ninguno, que se vea el fallo en vez de «MIRANDO_» para siempre.
-    if (fallos === faltan.length) throw new ErrorInstant('INSTANT GAMING NO CONTESTA.')
+    if (fallos === faltan.length) throw new ErrorInstant('IG NO CONTESTA.')
     return fuera
   }
 }

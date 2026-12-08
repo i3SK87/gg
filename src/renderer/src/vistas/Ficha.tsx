@@ -244,11 +244,11 @@ export function Ficha({
                   </div>
                 ))}
                 <div className="linea">
-                  <span className="rotulo-tienda">INSTANT GAMING</span>
+                  <span className="rotulo-tienda">IG</span>
                   <ClavesLargo precio={claves} error={errorClaves} />
                   {claves && claves.tipo !== 'no-esta' && (
                     <button type="button" className="boton aparte" onClick={() => abrir(() => window.gg.abrirInstantGaming(claves.url))}>
-                      VER EN INSTANT GAMING
+                      VER EN IG
                     </button>
                   )}
                 </div>

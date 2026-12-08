@@ -61,7 +61,7 @@ export function PrecioLargo({
 export function ClavesLargo({ precio, error }: { precio: PrecioClaves | undefined; error: string | null }): React.JSX.Element {
   if (error) return <span className="precio-nota">{error}</span>
   if (!precio) return <span className="precio-nota">MIRANDO_</span>
-  if (precio.tipo === 'no-esta') return <span className="precio-nota">NO ESTÁ EN INSTANT GAMING</span>
+  if (precio.tipo === 'no-esta') return <span className="precio-nota">NO ESTÁ EN IG</span>
   if (precio.tipo === 'agotado') return <span className="precio-nota">AGOTADO</span>
   const descuento = precio.inicial > precio.final ? Math.round((1 - precio.final / precio.inicial) * 100) : 0
   return (

@@ -36,7 +36,7 @@ export function textoRebaja(
   moneda = 'EUR'
 ): { titulo: string; cuerpo: string } {
   const porcentaje = Math.round(((antes - ahora) / antes) * 100)
-  const nombre = tienda === 'steam' ? 'STEAM' : 'INSTANT GAMING'
+  const nombre = tienda === 'steam' ? 'STEAM' : 'IG'
   return {
     titulo: `REBAJA · ${titulo.toUpperCase()}`,
     cuerpo: `${nombre}: ${dinero(antes, moneda)} → ${dinero(ahora, moneda)} (−${porcentaje} %)`

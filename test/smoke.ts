@@ -304,7 +304,7 @@ async function principal(): Promise<void> {
   )
   igual(
     [masBarato(undefined, { tipo: 'precio', final: 900, inicial: 1500, moneda: 'EUR', url: 'u' }, []), masBarato({ tipo: 'no-esta' }, { tipo: 'agotado', url: 'u' }, [])],
-    [{ rotulo: 'INSTANT GAMING', final: 900, inicial: 1500, moneda: 'EUR' }, null],
+    [{ rotulo: 'IG', final: 900, inicial: 1500, moneda: 'EUR' }, null],
     'la más barata: Instant Gaming (con su precio de antes), o ninguna; agotado no cuenta'
   )
   igual(

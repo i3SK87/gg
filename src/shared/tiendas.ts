@@ -191,7 +191,7 @@ export function masBarato(
   const opciones: { rotulo: string; final: number; inicial: number; moneda: string }[] = []
   if (steam?.tipo === 'precio' && steam.final > 0) opciones.push({ rotulo: 'STEAM', final: steam.final, inicial: steam.inicial, moneda: steam.moneda })
   for (const t of tiendas ?? []) opciones.push({ rotulo: NOMBRE_TIENDA[t.tienda], final: t.final, inicial: t.inicial, moneda: t.moneda })
-  if (claves?.tipo === 'precio') opciones.push({ rotulo: 'INSTANT GAMING', final: claves.final, inicial: claves.inicial, moneda: claves.moneda })
+  if (claves?.tipo === 'precio') opciones.push({ rotulo: 'IG', final: claves.final, inicial: claves.inicial, moneda: claves.moneda })
   // En empate gana la primera: las tiendas oficiales antes que Instant Gaming.
   return opciones.reduce<(typeof opciones)[number] | null>((a, b) => (a === null || b.final < a.final ? b : a), null)
 }
