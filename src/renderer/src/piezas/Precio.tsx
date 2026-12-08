@@ -30,7 +30,7 @@ export function MasBaratoCorto({
 export function TiendaLargo({ precio }: { precio: PrecioTienda }): React.JSX.Element {
   const descuento = precio.inicial > precio.final ? Math.round((1 - precio.final / precio.inicial) * 100) : 0
   return (
-    <span className="precio hud">
+    <span className="precio">
       {dinero(precio.final, precio.moneda)}
       {descuento > 0 && <span className="descuento">−{descuento}%</span>}
     </span>
@@ -50,7 +50,7 @@ export function PrecioLargo({
   if (precio.tipo === 'no-esta') return <span className="precio-nota">NO ESTÁ EN STEAM</span>
   if (precio.tipo === 'sin-precio') return <span className="precio-nota">SIN PRECIO</span>
   return (
-    <span className="precio hud">
+    <span className="precio">
       {dinero(precio.final, precio.moneda)}
       {precio.descuento > 0 && <span className="descuento">−{precio.descuento}%</span>}
     </span>
@@ -63,5 +63,5 @@ export function ClavesLargo({ precio, error }: { precio: PrecioClaves | undefine
   if (!precio) return <span className="precio-nota">MIRANDO_</span>
   if (precio.tipo === 'no-esta') return <span className="precio-nota">NO ESTÁ EN GG.DEALS</span>
   if (precio.tipo === 'sin-ofertas') return <span className="precio-nota">SIN OFERTAS</span>
-  return <span className="precio hud">{dinero(precio.actual, precio.moneda)}</span>
+  return <span className="precio">{dinero(precio.actual, precio.moneda)}</span>
 }
