@@ -149,5 +149,7 @@ export type HorasJugadas =
   | { tipo: 'horas'; minutos: number }
   /** Está en Steam, pero no en tu biblioteca. */
   | { tipo: 'no-lo-tienes' }
-  /** No está en Steam (de Switch 2, por ejemplo). */
+  /** No está en Steam (de Switch 2 o de Epic, por ejemplo). */
   | { tipo: 'no-esta' }
+  /** Está en Steam, pero la cuenta de Steam no está conectada. */
+  | { tipo: 'sin-conectar' }

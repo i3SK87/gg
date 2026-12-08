@@ -9,11 +9,13 @@ import { ClavesLargo, PrecioLargo, TiendaLargo } from '../piezas/Precio'
 
 /** El precio de Steam de un juego, pedido al abrir la ficha en la wishlist. */
 /** Las horas jugadas, de tu biblioteca de Steam. */
-function useHoras(igdbId: number, activo: boolean): { horas: HorasJugadas | undefined; error: string | null } {
+/** Las horas jugadas. Se vuelven a pedir al conectar la cuenta de Steam. */
+function useHoras(igdbId: number, activo: boolean, conectado: boolean): { horas: HorasJugadas | undefined; error: string | null } {
   const [horas, setHoras] = useState<HorasJugadas | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
-    if (!activo || horas) return
+    if (!activo) return
+    setError(null)
     let vivo = true
     window.gg.cuentaSteam.horas(igdbId).then(
       (h) => vivo && setHoras(h),
@@ -22,7 +24,7 @@ function useHoras(igdbId: number, activo: boolean): { horas: HorasJugadas | unde
     return () => {
       vivo = false
     }
-  }, [igdbId, activo, horas])
+  }, [igdbId, activo, conectado])
   return { horas, error }
 }
 
@@ -121,7 +123,7 @@ export function Ficha({
   const { precio, error: errorPrecio } = usePrecioSteam(datos.igdbId, estado === 'wishlist')
   // Las horas jugadas, de los que ya han salido y no están en la wishlist.
   const conHoras = !sinSalir && estado !== 'wishlist'
-  const { horas, error: errorHoras } = useHoras(datos.igdbId, conHoras && !!steam?.configurado)
+  const { horas, error: errorHoras } = useHoras(datos.igdbId, conHoras, !!steam?.configurado)
   const { tiendas, error: errorTiendas } = usePreciosTiendas(datos.igdbId, estado === 'wishlist')
   const { precio: claves, error: errorClaves } = usePrecioClaves(datos.igdbId, estado === 'wishlist' && !!ggdeals?.configurado)
 
@@ -209,21 +211,20 @@ export function Ficha({
                   <dd>{datos.distribuidoras.join(', ')}</dd>
                 </>
               )}
-              {conHoras && steam && horas?.tipo !== 'no-esta' && (
+              {/* Solo si el juego está en Steam: hasta saberlo, la fila no sale. */}
+              {conHoras && (errorHoras || (horas && horas.tipo !== 'no-esta')) && (
                 <>
                   <dt>JUGADO</dt>
                   <dd>
-                    {!steam.configurado ? (
+                    {horas?.tipo === 'sin-conectar' ? (
                       <>
                         <span className="precio-nota">SIN CONECTAR</span>
                         <button type="button" className="boton aparte" onClick={onConectarSteam}>
                           CONECTAR STEAM
                         </button>
                       </>
-                    ) : errorHoras ? (
+                    ) : errorHoras || !horas ? (
                       <span className="precio-nota">{errorHoras}</span>
-                    ) : !horas ? (
-                      <span className="precio-nota">MIRANDO_</span>
                     ) : horas.tipo === 'horas' ? (
                       textoJugado(horas.minutos)
                     ) : (

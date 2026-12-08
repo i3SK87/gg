@@ -252,7 +252,9 @@ export function registrarIpc(estanteria: Estanteria, cifrador: Cifrador, mostrar
   })
   atender('horas:de', async (id: number): Promise<HorasJugadas> => {
     const [[, appid]] = await numerosSteam([id])
+    // Primero si está en Steam: si no, da igual que la cuenta esté conectada.
     if (appid === null) return { tipo: 'no-esta' }
+    if (!leerCuentaSteam(estanteria, cifrador)) return { tipo: 'sin-conectar' }
     const minutos = await horas.minutos(appid)
     return minutos === null ? { tipo: 'no-lo-tienes' } : { tipo: 'horas', minutos }
   })
