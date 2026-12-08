@@ -1,17 +1,6 @@
-import {
-  consultaBusqueda,
-  consultaDuraciones,
-  consultaPorId,
-  consultaSteam,
-  duracionDe,
-  interpretar,
-  steamIdDe,
-  type DuracionIgdb,
-  type EnlacesIgdb,
-  type JuegoIgdb
-} from '@shared/igdb'
+import { consultaBusqueda, consultaPorId, consultaSteam, interpretar, steamIdDe, type EnlacesIgdb, type JuegoIgdb } from '@shared/igdb'
 import { porFechaDeSalida } from '@shared/juegos'
-import type { DatosJuego, Duracion } from '@shared/tipos'
+import type { DatosJuego } from '@shared/tipos'
 
 /**
  * La conversación con IGDB. Pide un token de aplicación a Twitch con el
@@ -111,18 +100,6 @@ export class ClienteIgdb {
     const fuera: DatosJuego[] = []
     for (let i = 0; i < igdbIds.length; i += 500) {
       fuera.push(...(await this.consultar(consultaPorId(igdbIds.slice(i, i + 500)))).map(interpretar))
-    }
-    return fuera
-  }
-
-  /** Cuánto se tarda en acabar cada juego, según sus jugadores (null si no hay votos). */
-  async duraciones(igdbIds: number[]): Promise<Map<number, Duracion | null>> {
-    const fuera = new Map<number, Duracion | null>()
-    for (let i = 0; i < igdbIds.length; i += 500) {
-      const tanda = igdbIds.slice(i, i + 500)
-      const filas = await this.consultar<DuracionIgdb>(consultaDuraciones(tanda), true, 'game_time_to_beats')
-      for (const id of tanda) fuera.set(id, null)
-      for (const f of filas) fuera.set(f.game_id, duracionDe(f))
     }
     return fuera
   }

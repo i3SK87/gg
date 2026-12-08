@@ -7,10 +7,11 @@
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { contarJuegos, dinero, filtrar, hoy, textoHoras, noHaSalido, porFechaDeSalida, notaPermitida, notaValida, ordenar, textoSalida, urlPortada } from '../src/shared/juegos'
+import { HorasSteam, leerPerfil } from '../src/main/steamHoras'
+import { contarJuegos, dinero, filtrar, hoy, textoJugado, noHaSalido, porFechaDeSalida, notaPermitida, notaValida, ordenar, textoSalida, urlPortada } from '../src/shared/juegos'
 import { esBajada, siguienteVisto, textoRebaja } from '../src/shared/rebajas'
 import { cambiosPendientes, eventosDeseados, idDeEvento } from '../src/shared/calendario'
-import { consultaBusqueda, consultaDuraciones, consultaPorId, consultaSteam, duracionDe, interpretar, salidaDe, steamIdDe } from '../src/shared/igdb'
+import { consultaBusqueda, consultaPorId, consultaSteam, interpretar, salidaDe, steamIdDe } from '../src/shared/igdb'
 import { DatabaseSync } from 'node:sqlite'
 import { PreciosSteam, leerPrecio } from '../src/main/steam'
 import { PreciosClaves, leerPrecioClaves, urlEspana } from '../src/main/ggdeals'
@@ -126,9 +127,9 @@ async function principal(): Promise<void> {
     'completado pide nota; wishlist no la admite'
   )
   igual(
-    [notaPermitida('pendiente', null), notaPermitida('pendiente', 2), notaPermitida('drop', null), notaPermitida('drop', 6)],
-    [true, true, true, false],
-    'pendiente y drop: nota opcional'
+    [notaPermitida('pendiente', null), notaPermitida('pendiente', 2), notaPermitida('drop', null), notaPermitida('drop', 3)],
+    [true, false, true, false],
+    'solo se valoran los completados: pendiente y drop, sin nota'
   )
   const mezcla = [
     juego(1, 'Celeste', { nota: 5 }),
@@ -197,19 +198,55 @@ async function principal(): Promise<void> {
   )
   igual(hoy(new Date(2026, 11, 8, 23, 30)), '2026-12-08', 'hoy en hora local')
 
-  // ── Duraciones de IGDB ─────────────────────────────────
+  // ── Horas jugadas en Steam ─────────────────────────────
   igual(
-    consultaDuraciones([5, 7]),
-    'fields game_id,hastily,normally,completely,count; where game_id = (5,7); limit 2;',
-    'consulta de duraciones'
+    [textoJugado(0), textoJugado(45), textoJugado(90), textoJugado(125), textoJugado(2290)],
+    ['SIN JUGAR', '45 MIN', '1,5 H', '2 H', '38 H'],
+    'horas jugadas en texto'
   )
   igual(
-    duracionDe({ game_id: 1, hastily: 139240, normally: 253600, count: 13 }),
-    { rapido: 139240, normal: 253600, completo: null, votos: 13 },
-    'duración: lo que falte, null'
+    [
+      leerPerfil('76561198000000000'),
+      leerPerfil('https://steamcommunity.com/profiles/76561198000000000/'),
+      leerPerfil('https://steamcommunity.com/id/okli/'),
+      leerPerfil('okli'),
+      leerPerfil('esto no es un perfil')
+    ],
+    [
+      { tipo: 'id', id: '76561198000000000' },
+      { tipo: 'id', id: '76561198000000000' },
+      { tipo: 'nombre', nombre: 'okli' },
+      { tipo: 'nombre', nombre: 'okli' },
+      null
+    ],
+    'perfil de Steam: número, dirección o nombre'
   )
-  igual([duracionDe(undefined), duracionDe({ game_id: 1, count: 3 })], [null, null], 'sin duraciones: null')
-  igual([textoHoras(1500), textoHoras(139240), textoHoras(20), textoHoras(5400)], ['25 MIN', '39 H', '1 MIN', '2 H'], 'horas en texto')
+  {
+    const pedidas: string[] = []
+    let respuesta: unknown = { response: { game_count: 2, games: [{ appid: 1145360, playtime_forever: 2290 }, { appid: 620 }] } }
+    let estadoHttp = 200
+    const pedir = (async (url: string) => {
+      pedidas.push(url)
+      return new Response(JSON.stringify(respuesta), { status: estadoHttp })
+    }) as typeof fetch
+    let ahora = 0
+    const h = new HorasSteam(() => ({ clave: 'k', steamId: '76561198000000000' }), pedir, () => ahora)
+    igual([await h.minutos(1145360), await h.minutos(620), await h.minutos(1)], [2290, 0, null], 'minutos jugados, y null si no lo tienes')
+    igual(pedidas.length, 1, 'la biblioteca se pide una vez')
+    cierto(pedidas[0].includes('steamid=76561198000000000') && pedidas[0].includes('include_played_free_games=1'), 'pide la biblioteca de esa cuenta')
+    ahora = 11 * 60_000
+    await h.minutos(620)
+    igual(pedidas.length, 2, 'a los diez minutos se vuelve a pedir')
+    respuesta = { response: {} }
+    await falla(() => h.leer({ clave: 'k', steamId: '1' }), 'DETALLES DE JUEGOS EN PÚBLICO', 'perfil privado: lo dice')
+    estadoHttp = 403
+    await falla(() => h.leer({ clave: 'k', steamId: '1' }), 'NO ACEPTA ESA CLAVE', 'clave mala: lo dice')
+    estadoHttp = 200
+    respuesta = { response: { success: 1, steamid: '76561198000000001' } }
+    igual(await h.resolver('k', 'https://steamcommunity.com/id/okli'), '76561198000000001', 'el nombre del perfil se convierte en número')
+    respuesta = { response: { success: 42 } }
+    await falla(() => h.resolver('k', 'nadie'), 'NINGÚN PERFIL', 'nombre que no existe')
+  }
 
   // ── Rebajas ────────────────────────────────────────────
   igual(
@@ -418,7 +455,8 @@ async function principal(): Promise<void> {
 
   await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'completado', nota: 6, comentario: '' }), 'DEL 1 AL 5', 'nota 6, rechazada')
   await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'completado', nota: null, comentario: '' }), 'NECESITA NOTA', 'completado sin nota, rechazado')
-  await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'wishlist', nota: 3, comentario: '' }), 'NO LLEVA NOTA', 'wishlist con nota, rechazado')
+  await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'wishlist', nota: 3, comentario: '' }), 'SOLO SE VALORAN', 'wishlist con nota, rechazado')
+  await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'drop', nota: 2, comentario: '' }), 'SOLO SE VALORAN', 'drop con nota, rechazado')
   await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'roto' as never, nota: null, comentario: '' }), 'ESTADO', 'estado raro, rechazado')
   await falla(() => e.apuntar({ datos: datos(0, 'X'), estado: 'completado', nota: 3, comentario: '' }), 'id de IGDB', 'id 0, rechazado')
 
@@ -514,8 +552,8 @@ async function principal(): Promise<void> {
     const m = new Estanteria(v2)
     igual(
       m.lista().sort((x, y) => x.igdbId - y.igdbId).map((j) => [j.estado, j.nota]),
-      [['pendiente', 3], ['wishlist', null], ['drop', null], ['completado', 5]],
-      'migración 3: jugando → pendiente, pendiente → wishlist'
+      [['pendiente', null], ['wishlist', null], ['drop', null], ['completado', 5]],
+      'migración 3: jugando → pendiente, pendiente → wishlist; y la 6 quita la nota a lo no completado'
     )
     igual(m.steamGuardado([2]).get(2), 1145360, 'migración 3: el número de Steam sigue')
     m.cerrar()

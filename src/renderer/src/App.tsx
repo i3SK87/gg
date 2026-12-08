@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type {
   Apunte,
   DatosJuego,
+  EstadoCuentaSteam,
   EstadoGgDeals,
   EstadoIgdb,
   Filtro,
@@ -16,6 +17,7 @@ import { Buscar, type EstadoBusqueda } from './vistas/Buscar'
 import { Ficha } from './vistas/Ficha'
 import { Conectar } from './vistas/Conectar'
 import { ConectarGgDeals } from './vistas/ConectarGgDeals'
+import { ConectarSteam } from './vistas/ConectarSteam'
 
 /** Una ficha abierta: el juego, si ya estaba apuntado, y a dónde se vuelve. */
 export interface FichaAbierta {
@@ -40,8 +42,9 @@ export function App(): React.JSX.Element {
   const [precios, setPrecios] = useState<Record<number, PrecioSteam>>({})
   const [claves, setClaves] = useState<Record<number, PrecioClaves>>({})
   const [ggdeals, setGgdeals] = useState<EstadoGgDeals | null>(null)
-  /** La pantalla de GG.deals se abre encima de la ficha, que sigue montada debajo. */
-  const [conectandoGgDeals, setConectandoGgDeals] = useState(false)
+  const [cuentaSteam, setCuentaSteam] = useState<EstadoCuentaSteam | null>(null)
+  /** Las pantallas de conectar se abren encima de la ficha, que sigue montada debajo. */
+  const [conectando, setConectando] = useState<null | 'ggdeals' | 'steam'>(null)
   const [igdb, setIgdb] = useState<EstadoIgdb | null>(null)
   const [busqueda, setBusqueda] = useState<EstadoBusqueda>(BUSQUEDA_VACIA)
   const [fallo, setFallo] = useState<string | null>(null)
@@ -63,6 +66,7 @@ export function App(): React.JSX.Element {
     )
     window.gg.igdb.estado().then(setIgdb, (e: Error) => setFallo(e.message))
     window.gg.ggdeals.estado().then(setGgdeals, () => setGgdeals({ configurado: false }))
+    window.gg.cuentaSteam.estado().then(setCuentaSteam, () => setCuentaSteam({ configurado: false }))
   }, [recargar])
 
   // Precio de Steam de los de la wishlist. Si falla (sin internet, sin IGDB), la
@@ -162,25 +166,36 @@ export function App(): React.JSX.Element {
         />
       )}
       {pantalla.v === 'ficha' && (
-        <div hidden={conectandoGgDeals}>
+        <div hidden={conectando !== null}>
         <Ficha
           key={pantalla.ficha.datos.igdbId}
           ficha={pantalla.ficha}
           ggdeals={ggdeals}
-          pausada={conectandoGgDeals}
-          onConectarGgDeals={() => setConectandoGgDeals(true)}
+          steam={cuentaSteam}
+          pausada={conectando !== null}
+          onConectarGgDeals={() => setConectando('ggdeals')}
+          onConectarSteam={() => setConectando('steam')}
           onCerrar={(cambio) => cerrarFicha(pantalla.ficha, cambio)}
           onInicio={() => setPantalla({ v: 'estanteria' })}
         />
         </div>
       )}
-      {pantalla.v === 'ficha' && conectandoGgDeals && (
+      {pantalla.v === 'ficha' && conectando === 'ggdeals' && (
         <ConectarGgDeals
           onConectado={(e) => {
             setGgdeals(e)
-            setConectandoGgDeals(false)
+            setConectando(null)
           }}
-          onCerrar={() => setConectandoGgDeals(false)}
+          onCerrar={() => setConectando(null)}
+        />
+      )}
+      {pantalla.v === 'ficha' && conectando === 'steam' && (
+        <ConectarSteam
+          onConectado={(e) => {
+            setCuentaSteam(e)
+            setConectando(null)
+          }}
+          onCerrar={() => setConectando(null)}
         />
       )}
       {pantalla.v === 'conectar' && (

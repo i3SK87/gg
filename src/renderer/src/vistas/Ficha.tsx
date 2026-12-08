@@ -1,37 +1,28 @@
 import { useEffect, useState } from 'react'
-import { ESTADOS, NOTA_MAX, noHaSalido, notaPedida, notaPermitida, textoHoras, textoSalida } from '@shared/juegos'
-import type { Apunte, Duracion, Estado, EstadoGgDeals, PrecioClaves, PrecioSteam } from '@shared/tipos'
+import { ESTADOS, NOTA_MAX, noHaSalido, notaPedida, notaPermitida, textoJugado, textoSalida } from '@shared/juegos'
+import type { Apunte, Estado, EstadoCuentaSteam, EstadoGgDeals, HorasJugadas, PrecioClaves, PrecioSteam } from '@shared/tipos'
 import type { FichaAbierta } from '../App'
 import { Portada } from '../piezas/Portada'
 import { ElegirNota } from '../piezas/Puntos'
 import { ClavesLargo, PrecioLargo } from '../piezas/Precio'
 
 /** El precio de Steam de un juego, pedido al abrir la ficha en la wishlist. */
-/** Cuánto se tarda en acabarlo. Sin datos o sin conexión, no se enseña nada. */
-function useDuracion(igdbId: number, activo: boolean): Duracion | null {
-  const [duracion, setDuracion] = useState<Duracion | null>(null)
+/** Las horas jugadas, de tu biblioteca de Steam. */
+function useHoras(igdbId: number, activo: boolean): { horas: HorasJugadas | undefined; error: string | null } {
+  const [horas, setHoras] = useState<HorasJugadas | undefined>(undefined)
+  const [error, setError] = useState<string | null>(null)
   useEffect(() => {
-    if (!activo) return
+    if (!activo || horas) return
     let vivo = true
-    window.gg.igdb.duracion(igdbId).then(
-      (d) => vivo && setDuracion(d),
-      () => undefined
+    window.gg.cuentaSteam.horas(igdbId).then(
+      (h) => vivo && setHoras(h),
+      (e: Error) => vivo && setError(e.message)
     )
     return () => {
       vivo = false
     }
-  }, [igdbId, activo])
-  return duracion
-}
-
-function textoDuracion(d: Duracion): string {
-  return [
-    d.rapido !== null ? `RÁPIDO ${textoHoras(d.rapido)}` : null,
-    d.normal !== null ? `NORMAL ${textoHoras(d.normal)}` : null,
-    d.completo !== null ? `COMPLETO ${textoHoras(d.completo)}` : null
-  ]
-    .filter((x) => x !== null)
-    .join(' · ')
+  }, [igdbId, activo, horas])
+  return { horas, error }
 }
 
 function usePrecioSteam(igdbId: number, activo: boolean): { precio: PrecioSteam | undefined; error: string | null } {
@@ -73,13 +64,18 @@ function usePrecioClaves(igdbId: number, activo: boolean): { precio: PrecioClave
 export function Ficha({
   ficha,
   ggdeals,
+  steam,
   pausada = false,
   onCerrar,
   onInicio,
-  onConectarGgDeals
+  onConectarGgDeals,
+  onConectarSteam
 }: {
   ficha: FichaAbierta
   ggdeals: EstadoGgDeals | null
+  /** La cuenta de Steam para las horas jugadas. */
+  steam: EstadoCuentaSteam | null
+  onConectarSteam: () => void
   /** Tapada por otra pantalla: no atiende a Escape. */
   pausada?: boolean
   onConectarGgDeals: () => void
@@ -90,7 +86,6 @@ export function Ficha({
   const { datos, apuntado } = ficha
   // Un juego que no ha salido solo puede ir a la wishlist.
   const sinSalir = noHaSalido(datos.salida)
-  const duracion = useDuracion(datos.igdbId, !sinSalir)
   const estados = sinSalir ? ESTADOS.filter((e) => e.id === 'wishlist') : ESTADOS
   const [estado, setEstado] = useState<Estado>(sinSalir ? 'wishlist' : (apuntado?.estado ?? 'completado'))
   const [nota, setNota] = useState<number | null>(apuntado?.nota ?? null)
@@ -101,10 +96,13 @@ export function Ficha({
   const [confirmarQuitar, setConfirmarQuitar] = useState(false)
 
   const pedida = notaPedida(estado)
-  // En la wishlist la nota no se ve ni se guarda, pero no se olvida por si se vuelve atrás.
+  // Sin completar, la nota no se ve ni se guarda, pero no se olvida por si se vuelve a COMPLETADO.
   const notaFinal = pedida === 'ninguna' ? null : nota
   const valida = notaPermitida(estado, notaFinal)
   const { precio, error: errorPrecio } = usePrecioSteam(datos.igdbId, estado === 'wishlist')
+  // Las horas jugadas, de los que ya han salido y no están en la wishlist.
+  const conHoras = !sinSalir && estado !== 'wishlist'
+  const { horas, error: errorHoras } = useHoras(datos.igdbId, conHoras && !!steam?.configurado)
   const { precio: claves, error: errorClaves } = usePrecioClaves(datos.igdbId, estado === 'wishlist' && !!ggdeals?.configurado)
 
   useEffect(() => {
@@ -168,7 +166,7 @@ export function Ficha({
             <dl>
               {sinSalir && datos.salida ? (
                 <>
-                  <dt>SALE</dt>
+                  <dt>FECHA DE SALIDA</dt>
                   <dd>{textoSalida(datos.salida)}</dd>
                 </>
               ) : (
@@ -191,14 +189,26 @@ export function Ficha({
                   <dd>{datos.plataformas.join(', ')}</dd>
                 </>
               )}
-              {duracion && (
+              {conHoras && steam && horas?.tipo !== 'no-esta' && (
                 <>
-                  <dt>DURACIÓN</dt>
+                  <dt>JUGADO</dt>
                   <dd>
-                    {textoDuracion(duracion)}
-                    <span className="votos">
-                      {duracion.votos === 1 ? '1 VOTO' : `${duracion.votos} VOTOS`}
-                    </span>
+                    {!steam.configurado ? (
+                      <>
+                        <span className="precio-nota">SIN CONECTAR</span>
+                        <button type="button" className="boton aparte" onClick={onConectarSteam}>
+                          CONECTAR STEAM
+                        </button>
+                      </>
+                    ) : errorHoras ? (
+                      <span className="precio-nota">{errorHoras}</span>
+                    ) : !horas ? (
+                      <span className="precio-nota">MIRANDO_</span>
+                    ) : horas.tipo === 'horas' ? (
+                      textoJugado(horas.minutos)
+                    ) : (
+                      <span className="precio-nota">NO ESTÁ EN TU BIBLIOTECA DE STEAM</span>
+                    )}
                   </dd>
                 </>
               )}
@@ -252,7 +262,7 @@ export function Ficha({
                   )}
                 </div>
                 <div className="linea">
-                  <span className="rotulo-tienda">GG</span>
+                  <span className="rotulo-tienda">GG.DEALS</span>
                   {ggdeals?.configurado ? (
                     <>
                       <ClavesLargo precio={claves} error={errorClaves} />

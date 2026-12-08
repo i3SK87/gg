@@ -77,7 +77,9 @@ const MIGRACIONES: string[] = [
   `ALTER TABLE juegos ADD COLUMN salida TEXT;`,
   // 5: el último precio visto de la wishlist, en céntimos, para avisar de las rebajas.
   `ALTER TABLE juegos ADD COLUMN visto_steam INTEGER;
-   ALTER TABLE juegos ADD COLUMN visto_claves INTEGER;`
+   ALTER TABLE juegos ADD COLUMN visto_claves INTEGER;`,
+  // 6: solo se valoran los completados; fuera las notas de los demás.
+  `UPDATE juegos SET nota = NULL WHERE estado <> 'completado';`
 ]
 
 interface Fila {
@@ -233,9 +235,7 @@ export class Estanteria {
       throw new Error(
         estado === 'completado'
           ? 'UN JUEGO COMPLETADO NECESITA NOTA, DEL 1 AL 5.'
-          : estado === 'wishlist'
-            ? 'UN JUEGO EN LA WISHLIST NO LLEVA NOTA.'
-            : 'LA NOTA VA DEL 1 AL 5.'
+          : 'SOLO SE VALORAN LOS JUEGOS COMPLETADOS.'
       )
     }
     if (!Number.isInteger(datos.igdbId) || datos.igdbId <= 0) throw new Error('Ese juego no tiene un id de IGDB válido.')

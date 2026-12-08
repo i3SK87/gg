@@ -4,8 +4,8 @@ Diario de juegos para Windows: lo que has jugado y qué te ha parecido, con nota
 de 1 a 5 y un comentario. Los datos (año, estudio, sistemas, portada) vienen de
 [IGDB](https://www.igdb.com).
 
-- **Estados.** Cada juego está COMPLETADO (con nota), PENDIENTE o en DROP (nota
-  opcional), o en la WISHLIST (sin nota). El inventario se filtra por estado.
+- **Estados.** Cada juego está COMPLETADO, PENDIENTE, en DROP o en la WISHLIST.
+  Solo se valoran los completados. El inventario se filtra por estado.
 - **Precios de la wishlist.** El de Steam España, leído de su tienda, y el más
   bajo de las tiendas de claves según [GG.deals](https://gg.deals), solo con
   claves que se activan en España (EU y GLOBAL). GG.deals pide una clave de su
@@ -17,8 +17,9 @@ de 1 a 5 y un comentario. Los datos (año, estudio, sistemas, portada) vienen de
 - **Avisos de rebaja.** Con GG abierta, mira los precios de la wishlist al
   abrir, cada seis horas y al volver de suspender, y avisa con una notificación
   de Windows si bajan en Steam o en GG.deals (en claves, desde un 5 %).
-- **Duración.** En la ficha, lo que se tarda en acabarlo (rápido, normal y
-  completo) según los jugadores de IGDB.
+- **Horas jugadas.** En la ficha, las que llevas en cada juego según tu
+  biblioteca de Steam. Pide una clave de la API web de Steam y que los detalles
+  de juegos del perfil sean públicos.
 - **Avisos de estreno en Google Calendar.** Opcional, desde la wishlist. GG
   crea un calendario «GG» y pone un evento a las 8:00 el día que sale cada juego
   de la wishlist con fecha exacta, con un aviso al empezar.
@@ -38,7 +39,8 @@ habla con los servicios que usas.
 
 - **IGDB, Steam y GG.deals**: GG les pide datos y precios de juegos. A IGDB y
   GG.deals les manda tus claves para identificarse; a ninguno le manda tu
-  inventario.
+  inventario. Si conectas tu cuenta de Steam, GG lee tu biblioteca para las
+  horas jugadas.
 - **Google Calendar**, solo si lo conectas: GG pide el permiso más corto que
   hay (`calendar.app.created`), que solo deja crear calendarios y tocar los que
   ha creado GG. No ve tus otros calendarios ni nada más de tu cuenta. Sube el

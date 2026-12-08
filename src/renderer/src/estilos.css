@@ -583,6 +583,7 @@ textarea::placeholder {
   margin: 0;
   display: grid;
   grid-template-columns: max-content 1fr;
+  align-items: baseline;
   gap: 6px 28px;
   line-height: 1.1;
   letter-spacing: 0.04em;
@@ -839,8 +840,42 @@ textarea::placeholder {
   color: #ff8a98;
 }
 
-.ficha dd .votos {
-  margin-left: 14px;
-  color: var(--apagado);
-  font-size: 0.8em;
+/* El abandonado, en rojo. */
+.juego .marca.drop {
+  color: #ff4d5e;
+}
+
+/* Rótulo: una línea; si no cabe, se desliza de un lado a otro. */
+.rotulo-movil {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.rotulo-movil > span {
+  display: inline-block;
+}
+
+.rotulo-movil.se-mueve > span {
+  animation: rotulo var(--tiempo, 6s) ease-in-out infinite alternate;
+}
+
+@keyframes rotulo {
+  0%,
+  15% {
+    transform: translateX(0);
+  }
+  85%,
+  100% {
+    transform: translateX(var(--sobra));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rotulo-movil.se-mueve > span {
+    animation: none;
+  }
+  .rotulo-movil.se-mueve {
+    text-overflow: ellipsis;
+  }
 }

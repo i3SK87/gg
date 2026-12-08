@@ -3,15 +3,16 @@ import { AvisosCalendario } from '../piezas/AvisosCalendario'
 import { ESTADOS, contarJuegos, filtrar, noHaSalido, nombreEstado, ordenar, textoSalida } from '@shared/juegos'
 import type { Filtro, JuegoApuntado, Orden, PrecioClaves, PrecioSteam } from '@shared/tipos'
 import { Portada } from '../piezas/Portada'
+import { Rotulo } from '../piezas/Rotulo'
 import { Puntos } from '../piezas/Puntos'
 import { ClavesCorto, PrecioCorto } from '../piezas/Precio'
 import { Actualizacion } from '../piezas/Actualizacion'
 
 const ORDENES: { id: Orden; nombre: string }[] = [
   { id: 'recientes', nombre: 'RECIENTES' },
-  { id: 'nota', nombre: 'NOTA' },
-  { id: 'anio', nombre: 'AÑO' },
-  { id: 'titulo', nombre: 'TÍTULO' }
+  { id: 'nota', nombre: 'VALORACIÓN' },
+  { id: 'anio', nombre: 'FECHA' },
+  { id: 'titulo', nombre: 'A-Z' }
 ]
 
 const FILTROS: { id: Filtro; nombre: string }[] = [{ id: 'todo', nombre: 'TODO' }, ...ESTADOS]
@@ -112,10 +113,10 @@ export function Estanteria({
             {visibles.map((j) => (
               <button key={j.igdbId} type="button" className="juego" onClick={() => onAbrir(j)}>
                 <Portada id={j.portadaId} titulo={j.titulo} />
-                <span className="titulo">{j.titulo}</span>
+                <Rotulo texto={j.titulo} className="titulo" />
                 {j.nota !== null && <Puntos nota={j.nota} />}
-                {filtro === 'todo' && j.estado !== 'completado' && <span className="marca">{nombreEstado(j.estado)}</span>}
-                {j.salida && noHaSalido(j.salida) && <span className="marca">SALE {textoSalida(j.salida)}</span>}
+                {filtro === 'todo' && <span className={`marca ${j.estado}`}>{nombreEstado(j.estado)}</span>}
+                {j.salida && noHaSalido(j.salida) && <Rotulo texto={`FECHA DE SALIDA: ${textoSalida(j.salida)}`} className="marca" />}
                 {j.estado === 'wishlist' && <PrecioCorto precio={precios[j.igdbId]} />}
                 {j.estado === 'wishlist' && <ClavesCorto precio={claves[j.igdbId]} />}
               </button>

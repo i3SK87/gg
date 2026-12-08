@@ -3,7 +3,8 @@ import type {
   EntradaApunte,
   EstadoActualizacion,
   EstadoCalendario,
-  Duracion,
+  EstadoCuentaSteam,
+  HorasJugadas,
   EstadoGgDeals,
   EstadoIgdb,
   JuegoApuntado,
@@ -38,15 +39,20 @@ const api = {
     estado: () => llamar<EstadoIgdb>('igdb:estado'),
     conectar: (clientId: string, secret: string) => llamar<EstadoIgdb>('igdb:conectar', clientId, secret),
     desconectar: () => llamar<EstadoIgdb>('igdb:desconectar'),
-    buscar: (texto: string) => llamar<Resultado[]>('igdb:buscar', texto),
-    /** Cuánto se tarda en acabarlo, según los jugadores de IGDB. */
-    duracion: (igdbId: number) => llamar<Duracion | null>('igdb:duracion', igdbId)
+    buscar: (texto: string) => llamar<Resultado[]>('igdb:buscar', texto)
   },
   precios: {
     /** Precio en Steam de cada juego, por id de IGDB. */
     steam: (igdbIds: number[]) => llamar<Record<number, PrecioSteam>>('precios:steam', igdbIds),
     /** Precio más bajo en tiendas de claves para España, por id de IGDB. */
     claves: (igdbIds: number[]) => llamar<Record<number, PrecioClaves>>('precios:claves', igdbIds)
+  },
+  cuentaSteam: {
+    estado: () => llamar<EstadoCuentaSteam>('cuenta-steam:estado'),
+    conectar: (clave: string, perfil: string) => llamar<EstadoCuentaSteam>('cuenta-steam:conectar', clave, perfil),
+    desconectar: () => llamar<EstadoCuentaSteam>('cuenta-steam:desconectar'),
+    /** Las horas jugadas a ese juego, de tu biblioteca de Steam. */
+    horas: (igdbId: number) => llamar<HorasJugadas>('horas:de', igdbId)
   },
   ggdeals: {
     estado: () => llamar<EstadoGgDeals>('ggdeals:estado'),

@@ -1,4 +1,4 @@
-import type { DatosJuego, Duracion, Salida } from './tipos'
+import type { DatosJuego, Salida } from './tipos'
 
 /**
  * La parte de IGDB que no necesita red: montar la consulta y leer la
@@ -177,23 +177,3 @@ export function steamIdDe(j: EnlacesIgdb): number | null {
   return null
 }
 
-/** La consulta de duraciones (`game_time_to_beats`), que va por id de juego. */
-export function consultaDuraciones(ids: number[]): string {
-  return `fields game_id,hastily,normally,completely,count; where game_id = (${ids.join(',')}); limit ${ids.length};`
-}
-
-export interface DuracionIgdb {
-  game_id: number
-  hastily?: number
-  normally?: number
-  completely?: number
-  count?: number
-}
-
-/** Pasa una duración de IGDB a la de GG. Sin ninguna de las tres, null. */
-export function duracionDe(d: DuracionIgdb | undefined): Duracion | null {
-  if (!d) return null
-  const s = (x: number | undefined): number | null => (typeof x === 'number' && x > 0 ? x : null)
-  const r = { rapido: s(d.hastily), normal: s(d.normally), completo: s(d.completely), votos: d.count ?? 0 }
-  return r.rapido === null && r.normal === null && r.completo === null ? null : r
-}

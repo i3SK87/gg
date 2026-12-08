@@ -120,14 +120,15 @@ export interface EstadoCalendario {
   enlace: string | null
 }
 
-/**
- * Cuánto se tarda en acabar un juego, según los jugadores de IGDB. Segundos;
- * null si nadie ha votado esa forma de jugarlo.
- */
-export interface Duracion {
-  rapido: number | null
-  normal: number | null
-  completo: number | null
-  /** Cuántos jugadores han votado. */
-  votos: number
+/** Si está conectada la cuenta de Steam para las horas jugadas. */
+export interface EstadoCuentaSteam {
+  configurado: boolean
 }
+
+/** Las horas jugadas a un juego, de tu biblioteca de Steam. */
+export type HorasJugadas =
+  | { tipo: 'horas'; minutos: number }
+  /** Está en Steam, pero no en tu biblioteca. */
+  | { tipo: 'no-lo-tienes' }
+  /** No está en Steam (de Switch 2, por ejemplo). */
+  | { tipo: 'no-esta' }

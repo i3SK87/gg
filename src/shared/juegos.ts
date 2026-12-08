@@ -26,9 +26,8 @@ export function nombreEstado(e: Estado): string {
 
 /** Qué nota admite cada estado. */
 export function notaPedida(estado: Estado): 'obligatoria' | 'opcional' | 'ninguna' {
-  if (estado === 'completado') return 'obligatoria'
-  if (estado === 'wishlist') return 'ninguna'
-  return 'opcional'
+  // Solo se valora lo que se ha acabado.
+  return estado === 'completado' ? 'obligatoria' : 'ninguna'
 }
 
 /** Si esa nota vale para ese estado. */
@@ -59,11 +58,17 @@ export function ordenar(juegos: readonly JuegoApuntado[], orden: Orden): JuegoAp
       // Los que no tienen nota, al final.
       return copia.sort((a, b) => (b.nota ?? 0) - (a.nota ?? 0) || porTitulo(a, b))
     case 'anio':
-      // Los que no tienen año, al final.
-      return copia.sort((a, b) => (b.anio ?? -Infinity) - (a.anio ?? -Infinity) || porTitulo(a, b))
+      // Por fecha de salida, de la más nueva a la más vieja; sin fecha, al final.
+      return copia.sort((a, b) => claveDeFecha(b).localeCompare(claveDeFecha(a)) || porTitulo(a, b))
     case 'titulo':
       return copia.sort(porTitulo)
   }
+}
+
+/** La fecha para ordenar: «TBD» arriba, después la fecha o el año, y sin nada al final. */
+function claveDeFecha(d: DatosJuego): string {
+  if (d.salida?.precision === 'tbd') return '9999-99-99'
+  return d.salida?.fecha ?? (d.anio !== null ? `${d.anio}-12-31` : '0000-00-00')
 }
 
 /**
@@ -71,9 +76,7 @@ export function ordenar(juegos: readonly JuegoApuntado[], orden: Orden): JuegoAp
  * tienen fecha («TBD») van arriba, y los que IGDB no fecha, al final.
  */
 export function porFechaDeSalida<T extends DatosJuego>(lista: readonly T[]): T[] {
-  const clave = (d: DatosJuego): string =>
-    d.salida?.precision === 'tbd' ? '9999-99-99' : (d.salida?.fecha ?? (d.anio !== null ? `${d.anio}-12-31` : '0000-00-00'))
-  return [...lista].sort((a, b) => clave(b).localeCompare(clave(a)) || comparar(a.titulo, b.titulo))
+  return [...lista].sort((a, b) => claveDeFecha(b).localeCompare(claveDeFecha(a)) || comparar(a.titulo, b.titulo))
 }
 
 export function filtrar(juegos: readonly JuegoApuntado[], filtro: Filtro): JuegoApuntado[] {
@@ -116,10 +119,12 @@ export function textoSalida(s: Salida): string {
   }
 }
 
-/** «45 MIN», «12 H»: una duración en segundos, redondeada a la hora. */
-export function textoHoras(segundos: number): string {
-  if (segundos < 3600) return `${Math.max(1, Math.round(segundos / 60))} MIN`
-  return `${Math.round(segundos / 3600)} H`
+/** «SIN JUGAR», «45 MIN», «2,5 H», «38 H»: las horas jugadas, a partir de minutos. */
+export function textoJugado(minutos: number): string {
+  if (minutos <= 0) return 'SIN JUGAR'
+  if (minutos < 60) return `${minutos} MIN`
+  const horas = minutos / 60
+  return horas < 10 ? `${(Math.round(horas * 2) / 2).toLocaleString('es-ES')} H` : `${Math.round(horas)} H`
 }
 
 /** «24,50 €», a partir de céntimos. */
