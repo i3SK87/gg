@@ -7,7 +7,6 @@
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { HorasSteam, leerPerfil } from '../src/main/steamHoras'
 import { queToca, textoAvisoDrop } from '../src/shared/abandono'
 import { PreciosTiendas, enlaceDeTienda } from '../src/main/tiendas'
 import {
@@ -20,7 +19,7 @@ import {
   masBarato,
   mismoJuego
 } from '../src/shared/tiendas'
-import { aniosDe, filtrarPorAnio, contarJuegos, dinero, filtrar, hoy, textoJugado, noHaSalido, porFechaDeSalida, notaPermitida, notaValida, ordenar, textoSalida, urlPortada } from '../src/shared/juegos'
+import { aniosDe, filtrarPorAnio, contarJuegos, dinero, filtrar, hoy, noHaSalido, porFechaDeSalida, notaPermitida, notaValida, ordenar, textoSalida, urlPortada } from '../src/shared/juegos'
 import { esBajada, siguienteVisto, textoRebaja } from '../src/shared/rebajas'
 import { cambiosPendientes, eventosDeseados, idDeEvento } from '../src/shared/calendario'
 import { consultaBusqueda, consultaContiene, consultaPorId, juntarResultados, consultaSteam, interpretar, salidaDe, steamIdDe } from '../src/shared/igdb'
@@ -346,56 +345,6 @@ async function principal(): Promise<void> {
     caido = false
     await t.de(donde)
     igual(pedidas.length > antes + 3, true, 'lo fallido se vuelve a pedir')
-  }
-
-  // ── Horas jugadas en Steam ─────────────────────────────
-  igual(
-    [textoJugado(0), textoJugado(45), textoJugado(90), textoJugado(125), textoJugado(2290)],
-    ['SIN JUGAR', '45 MIN', '1,5 H', '2 H', '38 H'],
-    'horas jugadas en texto'
-  )
-  igual(
-    [
-      leerPerfil('76561198000000000'),
-      leerPerfil('https://steamcommunity.com/profiles/76561198000000000/'),
-      leerPerfil('https://steamcommunity.com/id/okli/'),
-      leerPerfil('okli'),
-      leerPerfil('esto no es un perfil')
-    ],
-    [
-      { tipo: 'id', id: '76561198000000000' },
-      { tipo: 'id', id: '76561198000000000' },
-      { tipo: 'nombre', nombre: 'okli' },
-      { tipo: 'nombre', nombre: 'okli' },
-      null
-    ],
-    'perfil de Steam: número, dirección o nombre'
-  )
-  {
-    const pedidas: string[] = []
-    let respuesta: unknown = { response: { game_count: 2, games: [{ appid: 1145360, playtime_forever: 2290 }, { appid: 620 }] } }
-    let estadoHttp = 200
-    const pedir = (async (url: string) => {
-      pedidas.push(url)
-      return new Response(JSON.stringify(respuesta), { status: estadoHttp })
-    }) as typeof fetch
-    let ahora = 0
-    const h = new HorasSteam(() => ({ clave: 'k', steamId: '76561198000000000' }), pedir, () => ahora)
-    igual([await h.minutos(1145360), await h.minutos(620), await h.minutos(1)], [2290, 0, null], 'minutos jugados, y null si no lo tienes')
-    igual(pedidas.length, 1, 'la biblioteca se pide una vez')
-    cierto(pedidas[0].includes('steamid=76561198000000000') && pedidas[0].includes('include_played_free_games=1'), 'pide la biblioteca de esa cuenta')
-    ahora = 11 * 60_000
-    await h.minutos(620)
-    igual(pedidas.length, 2, 'a los diez minutos se vuelve a pedir')
-    respuesta = { response: {} }
-    await falla(() => h.leer({ clave: 'k', steamId: '1' }), 'DETALLES DE JUEGOS EN PÚBLICO', 'perfil privado: lo dice')
-    estadoHttp = 403
-    await falla(() => h.leer({ clave: 'k', steamId: '1' }), 'NO ACEPTA ESA CLAVE', 'clave mala: lo dice')
-    estadoHttp = 200
-    respuesta = { response: { success: 1, steamid: '76561198000000001' } }
-    igual(await h.resolver('k', 'https://steamcommunity.com/id/okli'), '76561198000000001', 'el nombre del perfil se convierte en número')
-    respuesta = { response: { success: 42 } }
-    await falla(() => h.resolver('k', 'nadie'), 'NINGÚN PERFIL', 'nombre que no existe')
   }
 
   // ── Rebajas ────────────────────────────────────────────

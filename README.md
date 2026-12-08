@@ -23,9 +23,6 @@ de 1 a 5 y un comentario. Los datos (año, estudio, sistemas, portada) vienen de
 - **Avisos de rebaja.** Con GG abierta, mira los precios de la wishlist al
   abrir, cada seis horas y al volver de suspender, y avisa con una notificación
   de Windows si bajan en Steam o en GG.deals (en claves, desde un 5 %).
-- **Horas jugadas.** En la ficha, las que llevas en cada juego según tu
-  biblioteca de Steam. Pide una clave de la API web de Steam y que los detalles
-  de juegos del perfil sean públicos.
 - **Avisos de estreno en Google Calendar.** Opcional, desde la wishlist. GG
   crea un calendario «GG» y pone un evento a las 8:00 el día que sale cada juego
   de la wishlist con fecha exacta, con un aviso al empezar.
@@ -46,8 +43,7 @@ habla con los servicios que usas.
 - **IGDB, Steam, GG.deals, GOG, Microsoft y Nintendo**: GG les pide datos y
   precios de juegos. A IGDB y
   GG.deals les manda tus claves para identificarse; a ninguno le manda tu
-  inventario. Si conectas tu cuenta de Steam, GG lee tu biblioteca para las
-  horas jugadas.
+  inventario.
 - **Google Calendar**, solo si lo conectas: GG pide el permiso más corto que
   hay (`calendar.app.created`), que solo deja crear calendarios y tocar los que
   ha creado GG. No ve tus otros calendarios ni nada más de tu cuenta. Sube el

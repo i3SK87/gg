@@ -138,18 +138,3 @@ export interface EstadoCalendario {
   /** Mientras se espera el permiso: el enlace de Google, por si el navegador no se abrió. */
   enlace: string | null
 }
-
-/** Si está conectada la cuenta de Steam para las horas jugadas. */
-export interface EstadoCuentaSteam {
-  configurado: boolean
-}
-
-/** Las horas jugadas a un juego, de tu biblioteca de Steam. */
-export type HorasJugadas =
-  | { tipo: 'horas'; minutos: number }
-  /** Está en Steam, pero no en tu biblioteca. */
-  | { tipo: 'no-lo-tienes' }
-  /** No está en Steam (de Switch 2 o de Epic, por ejemplo). */
-  | { tipo: 'no-esta' }
-  /** Está en Steam, pero la cuenta de Steam no está conectada. */
-  | { tipo: 'sin-conectar' }

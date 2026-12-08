@@ -1,6 +1,5 @@
 import type { Estanteria } from './estanteria'
 import type { Credenciales } from './igdbRed'
-import type { CuentaSteam } from './steamHoras'
 
 /**
  * Dónde se guardan el identificador y el secreto de Twitch. El identificador
@@ -51,25 +50,4 @@ export function leerClaveGgDeals(e: Estanteria, c: Cifrador): string | null {
 
 export function guardarClaveGgDeals(e: Estanteria, c: Cifrador, clave: string | null): void {
   e.ponerAjuste(CLAVE_GGDEALS, clave ? c.cifrar(clave) : null)
-}
-
-/** La cuenta de Steam para las horas jugadas: la clave, cifrada; el número, tal cual. */
-const CLAVE_STEAM = 'steam.clave'
-const ID_STEAM = 'steam.id'
-
-export function leerCuentaSteam(e: Estanteria, c: Cifrador): CuentaSteam | null {
-  const steamId = e.ajuste(ID_STEAM)
-  const cifrado = e.ajuste(CLAVE_STEAM)
-  if (!steamId || !cifrado) return null
-  try {
-    const clave = c.descifrar(cifrado)
-    return clave ? { clave, steamId } : null
-  } catch {
-    return null
-  }
-}
-
-export function guardarCuentaSteam(e: Estanteria, c: Cifrador, cuenta: CuentaSteam | null): void {
-  e.ponerAjuste(ID_STEAM, cuenta ? cuenta.steamId : null)
-  e.ponerAjuste(CLAVE_STEAM, cuenta ? c.cifrar(cuenta.clave) : null)
 }

@@ -158,14 +158,6 @@ export function textoSalida(s: Salida): string {
   }
 }
 
-/** «SIN JUGAR», «45 MIN», «2,5 H», «38 H»: las horas jugadas, a partir de minutos. */
-export function textoJugado(minutos: number): string {
-  if (minutos <= 0) return 'SIN JUGAR'
-  if (minutos < 60) return `${minutos} MIN`
-  const horas = minutos / 60
-  return horas < 10 ? `${(Math.round(horas * 2) / 2).toLocaleString('es-ES')} H` : `${Math.round(horas)} H`
-}
-
 /** «24,50 €», a partir de céntimos. */
 export function dinero(centimos: number, moneda = 'EUR'): string {
   try {

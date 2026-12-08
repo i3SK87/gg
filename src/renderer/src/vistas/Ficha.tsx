@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ESTADOS, admiteComentario, NOTA_MAX, noHaSalido, notaPedida, notaPermitida, textoJugado, textoSalida } from '@shared/juegos'
-import type { Apunte, Estado, EstadoCuentaSteam, EstadoGgDeals, HorasJugadas, PrecioClaves, PrecioSteam, PrecioTienda } from '@shared/tipos'
+import { ESTADOS, admiteComentario, NOTA_MAX, noHaSalido, notaPedida, notaPermitida, textoSalida } from '@shared/juegos'
+import type { Apunte, Estado, EstadoGgDeals, PrecioClaves, PrecioSteam, PrecioTienda } from '@shared/tipos'
 import { NOMBRE_TIENDA } from '@shared/tiendas'
 import type { FichaAbierta } from '../App'
 import { Portada } from '../piezas/Portada'
@@ -8,26 +8,6 @@ import { ElegirNota } from '../piezas/Puntos'
 import { ClavesLargo, PrecioLargo, TiendaLargo } from '../piezas/Precio'
 
 /** El precio de Steam de un juego, pedido al abrir la ficha en la wishlist. */
-/** Las horas jugadas, de tu biblioteca de Steam. */
-/** Las horas jugadas. Se vuelven a pedir al conectar la cuenta de Steam. */
-function useHoras(igdbId: number, activo: boolean, conectado: boolean): { horas: HorasJugadas | undefined; error: string | null } {
-  const [horas, setHoras] = useState<HorasJugadas | undefined>(undefined)
-  const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
-    if (!activo) return
-    setError(null)
-    let vivo = true
-    window.gg.cuentaSteam.horas(igdbId).then(
-      (h) => vivo && setHoras(h),
-      (e: Error) => vivo && setError(e.message)
-    )
-    return () => {
-      vivo = false
-    }
-  }, [igdbId, activo, conectado])
-  return { horas, error }
-}
-
 function usePrecioSteam(igdbId: number, activo: boolean): { precio: PrecioSteam | undefined; error: string | null } {
   const [precio, setPrecio] = useState<PrecioSteam | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
@@ -85,18 +65,13 @@ function usePrecioClaves(igdbId: number, activo: boolean): { precio: PrecioClave
 export function Ficha({
   ficha,
   ggdeals,
-  steam,
   pausada = false,
   onCerrar,
   onInicio,
-  onConectarGgDeals,
-  onConectarSteam
+  onConectarGgDeals
 }: {
   ficha: FichaAbierta
   ggdeals: EstadoGgDeals | null
-  /** La cuenta de Steam para las horas jugadas. */
-  steam: EstadoCuentaSteam | null
-  onConectarSteam: () => void
   /** Tapada por otra pantalla: no atiende a Escape. */
   pausada?: boolean
   onConectarGgDeals: () => void
@@ -121,9 +96,6 @@ export function Ficha({
   const notaFinal = pedida === 'ninguna' ? null : nota
   const valida = notaPermitida(estado, notaFinal)
   const { precio, error: errorPrecio } = usePrecioSteam(datos.igdbId, estado === 'wishlist')
-  // Las horas jugadas, de los que ya han salido y no están en la wishlist.
-  const conHoras = !sinSalir && estado !== 'wishlist'
-  const { horas, error: errorHoras } = useHoras(datos.igdbId, conHoras, !!steam?.configurado)
   const { tiendas, error: errorTiendas } = usePreciosTiendas(datos.igdbId, estado === 'wishlist')
   const { precio: claves, error: errorClaves } = usePrecioClaves(datos.igdbId, estado === 'wishlist' && !!ggdeals?.configurado)
 
@@ -209,28 +181,6 @@ export function Ficha({
                 <>
                   <dt>{datos.distribuidoras.length > 1 ? 'DISTRIBUIDORAS' : 'DISTRIBUIDORA'}</dt>
                   <dd>{datos.distribuidoras.join(', ')}</dd>
-                </>
-              )}
-              {/* Solo si el juego está en Steam: hasta saberlo, la fila no sale. */}
-              {conHoras && (errorHoras || (horas && horas.tipo !== 'no-esta')) && (
-                <>
-                  <dt>JUGADO</dt>
-                  <dd>
-                    {horas?.tipo === 'sin-conectar' ? (
-                      <>
-                        <span className="precio-nota">SIN CONECTAR</span>
-                        <button type="button" className="boton aparte" onClick={onConectarSteam}>
-                          CONECTAR STEAM
-                        </button>
-                      </>
-                    ) : errorHoras || !horas ? (
-                      <span className="precio-nota">{errorHoras}</span>
-                    ) : horas.tipo === 'horas' ? (
-                      textoJugado(horas.minutos)
-                    ) : (
-                      <span className="precio-nota">NO ESTÁ EN TU BIBLIOTECA DE STEAM</span>
-                    )}
-                  </dd>
                 </>
               )}
             </dl>

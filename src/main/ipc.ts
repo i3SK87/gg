@@ -7,8 +7,6 @@ import { ClienteIgdb, ErrorIgdb } from './igdbRed'
 import {
   clientIdGuardado,
   guardarClaveGgDeals,
-  guardarCuentaSteam,
-  leerCuentaSteam,
   guardarCredenciales,
   leerClaveGgDeals,
   leerCredenciales,
@@ -17,7 +15,6 @@ import {
 import { ErrorSteam, PreciosSteam } from './steam'
 import { ErrorGgDeals, PreciosClaves } from './ggdeals'
 import { iniciarRebajas } from './rebajas'
-import { ErrorCuentaSteam, HorasSteam } from './steamHoras'
 import { estadoValido, noHaSalido } from '@shared/juegos'
 import {
   cancelarConexion,
@@ -27,7 +24,7 @@ import {
   estadoCalendario,
   pedirSincronizacion
 } from './calendario'
-import type { DatosJuego, EntradaApunte, EstadoCuentaSteam, HorasJugadas, EstadoGgDeals, EstadoIgdb, PrecioClaves, PrecioSteam, PrecioTienda, Resultado, Salida } from '@shared/tipos'
+import type { DatosJuego, EntradaApunte, EstadoGgDeals, EstadoIgdb, PrecioClaves, PrecioSteam, PrecioTienda, Resultado, Salida } from '@shared/tipos'
 
 interface Sobre<T> {
   ok: boolean
@@ -42,7 +39,7 @@ function atender<A extends unknown[], T>(canal: string, fn: (...args: A) => T | 
       return { ok: true, data: await fn(...(args as A)) }
     } catch (e) {
       const mensaje = e instanceof ErrorIgdb || e instanceof Error ? e.message : String(e)
-      if (!(e instanceof ErrorIgdb || e instanceof ErrorSteam || e instanceof ErrorGgDeals || e instanceof ErrorCuentaSteam)) {
+      if (!(e instanceof ErrorIgdb || e instanceof ErrorSteam || e instanceof ErrorGgDeals)) {
         console.error(`[${canal}]`, e)
       }
       return { ok: false, error: mensaje }
@@ -54,9 +51,7 @@ function atender<A extends unknown[], T>(canal: string, fn: (...args: A) => T | 
 const ENLACES_PERMITIDOS = new Set([
   'https://dev.twitch.tv/console/apps',
   'https://api-docs.igdb.com/#account-creation',
-  'https://gg.deals/settings/',
-  'https://steamcommunity.com/dev/apikey',
-  'https://steamcommunity.com/my/edit/settings'
+  'https://gg.deals/settings/'
 ])
 
 function texto(x: unknown, maximo: number): string {
@@ -231,33 +226,6 @@ export function registrarIpc(estanteria: Estanteria, cifrador: Cifrador, mostrar
     return tiendas.de(conocidos)
   })
   iniciarRebajas(estanteria, { steam: preciosSteam, claves: preciosClaves }, mostrarVentana)
-
-  // Horas jugadas, de la biblioteca de Steam.
-  const horas = new HorasSteam(() => leerCuentaSteam(estanteria, cifrador))
-  const estadoCuentaSteam = (): EstadoCuentaSteam => ({ configurado: leerCuentaSteam(estanteria, cifrador) !== null })
-  atender('cuenta-steam:estado', estadoCuentaSteam)
-  atender('cuenta-steam:conectar', async (clave: string, perfil: string) => {
-    const k = texto(clave, 200).trim()
-    if (!k || !texto(perfil, 300).trim()) throw new Error('FALTAN LA CLAVE O EL PERFIL.')
-    const steamId = await horas.resolver(k, texto(perfil, 300))
-    await horas.leer({ clave: k, steamId })
-    guardarCuentaSteam(estanteria, cifrador, { clave: k, steamId })
-    horas.olvidar()
-    return estadoCuentaSteam()
-  })
-  atender('cuenta-steam:desconectar', () => {
-    guardarCuentaSteam(estanteria, cifrador, null)
-    horas.olvidar()
-    return estadoCuentaSteam()
-  })
-  atender('horas:de', async (id: number): Promise<HorasJugadas> => {
-    const [[, appid]] = await numerosSteam([id])
-    // Primero si está en Steam: si no, da igual que la cuenta esté conectada.
-    if (appid === null) return { tipo: 'no-esta' }
-    if (!leerCuentaSteam(estanteria, cifrador)) return { tipo: 'sin-conectar' }
-    const minutos = await horas.minutos(appid)
-    return minutos === null ? { tipo: 'no-lo-tienes' } : { tipo: 'horas', minutos }
-  })
 
   const estadoGgDeals = (): EstadoGgDeals => ({ configurado: leerClaveGgDeals(estanteria, cifrador) !== null })
   atender('ggdeals:estado', estadoGgDeals)

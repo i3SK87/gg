@@ -85,7 +85,9 @@ const MIGRACIONES: string[] = [
   // 8: desde cuándo está EN PROCESO y cuándo se avisó de que se va a dropear.
   `ALTER TABLE juegos ADD COLUMN en_proceso_desde TEXT;
    ALTER TABLE juegos ADD COLUMN aviso_drop TEXT;
-   UPDATE juegos SET en_proceso_desde = actualizado WHERE estado = 'pendiente';`
+   UPDATE juegos SET en_proceso_desde = actualizado WHERE estado = 'pendiente';`,
+  // 9: fuera las horas jugadas, y con ellas la cuenta de Steam que las leía.
+  `DELETE FROM ajustes WHERE clave IN ('steam.clave', 'steam.id');`
 ]
 
 interface Fila {

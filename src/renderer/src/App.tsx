@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import type {
   Apunte,
   DatosJuego,
-  EstadoCuentaSteam,
   EstadoGgDeals,
   EstadoIgdb,
   Filtro,
@@ -19,7 +18,6 @@ import { Buscar, type EstadoBusqueda } from './vistas/Buscar'
 import { Ficha } from './vistas/Ficha'
 import { Conectar } from './vistas/Conectar'
 import { ConectarGgDeals } from './vistas/ConectarGgDeals'
-import { ConectarSteam } from './vistas/ConectarSteam'
 
 /** Una ficha abierta: el juego, si ya estaba apuntado, y a dónde se vuelve. */
 export interface FichaAbierta {
@@ -52,9 +50,8 @@ export function App(): React.JSX.Element {
   const [claves, setClaves] = useState<Record<number, PrecioClaves>>({})
   const [tiendas, setTiendas] = useState<Record<number, PrecioTienda[]>>({})
   const [ggdeals, setGgdeals] = useState<EstadoGgDeals | null>(null)
-  const [cuentaSteam, setCuentaSteam] = useState<EstadoCuentaSteam | null>(null)
   /** Las pantallas de conectar se abren encima de la ficha, que sigue montada debajo. */
-  const [conectando, setConectando] = useState<null | 'ggdeals' | 'steam'>(null)
+  const [conectando, setConectando] = useState<null | 'ggdeals'>(null)
   const [igdb, setIgdb] = useState<EstadoIgdb | null>(null)
   const [busqueda, setBusqueda] = useState<EstadoBusqueda>(BUSQUEDA_VACIA)
   const [fallo, setFallo] = useState<string | null>(null)
@@ -76,7 +73,6 @@ export function App(): React.JSX.Element {
     )
     window.gg.igdb.estado().then(setIgdb, (e: Error) => setFallo(e.message))
     window.gg.ggdeals.estado().then(setGgdeals, () => setGgdeals({ configurado: false }))
-    window.gg.cuentaSteam.estado().then(setCuentaSteam, () => setCuentaSteam({ configurado: false }))
   }, [recargar])
 
   // Lo que pasa solo a DROP tras un mes EN PROCESO.
@@ -201,10 +197,8 @@ export function App(): React.JSX.Element {
           key={pantalla.ficha.datos.igdbId}
           ficha={pantalla.ficha}
           ggdeals={ggdeals}
-          steam={cuentaSteam}
           pausada={conectando !== null}
           onConectarGgDeals={() => setConectando('ggdeals')}
-          onConectarSteam={() => setConectando('steam')}
           onCerrar={(cambio) => cerrarFicha(pantalla.ficha, cambio)}
           onInicio={() => setPantalla({ v: 'estanteria' })}
         />
@@ -214,15 +208,6 @@ export function App(): React.JSX.Element {
         <ConectarGgDeals
           onConectado={(e) => {
             setGgdeals(e)
-            setConectando(null)
-          }}
-          onCerrar={() => setConectando(null)}
-        />
-      )}
-      {pantalla.v === 'ficha' && conectando === 'steam' && (
-        <ConectarSteam
-          onConectado={(e) => {
-            setCuentaSteam(e)
             setConectando(null)
           }}
           onCerrar={() => setConectando(null)}

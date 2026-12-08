@@ -3,8 +3,6 @@ import type {
   EntradaApunte,
   EstadoActualizacion,
   EstadoCalendario,
-  EstadoCuentaSteam,
-  HorasJugadas,
   EstadoGgDeals,
   EstadoIgdb,
   JuegoApuntado,
@@ -57,13 +55,6 @@ const api = {
     claves: (igdbIds: number[]) => llamar<Record<number, PrecioClaves>>('precios:claves', igdbIds),
     /** Precios en GOG, Microsoft Store y la eShop de Nintendo, por id de IGDB. */
     tiendas: (igdbIds: number[]) => llamar<Record<number, PrecioTienda[]>>('precios:tiendas', igdbIds)
-  },
-  cuentaSteam: {
-    estado: () => llamar<EstadoCuentaSteam>('cuenta-steam:estado'),
-    conectar: (clave: string, perfil: string) => llamar<EstadoCuentaSteam>('cuenta-steam:conectar', clave, perfil),
-    desconectar: () => llamar<EstadoCuentaSteam>('cuenta-steam:desconectar'),
-    /** Las horas jugadas a ese juego, de tu biblioteca de Steam. */
-    horas: (igdbId: number) => llamar<HorasJugadas>('horas:de', igdbId)
   },
   ggdeals: {
     estado: () => llamar<EstadoGgDeals>('ggdeals:estado'),
