@@ -537,6 +537,8 @@ textarea::placeholder {
 /* ── Ficha ──────────────────────────────────────────────── */
 
 .ficha {
+  /* La columna de rótulos: la misma para los datos y para los precios. */
+  --rotulo: 150px;
   max-width: 1040px;
   margin: 0 auto;
   padding: 72px 40px 96px;
@@ -582,7 +584,7 @@ textarea::placeholder {
 .ficha dl {
   margin: 0;
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: minmax(max-content, var(--rotulo)) 1fr;
   align-items: baseline;
   gap: 6px 28px;
   line-height: 1.1;
@@ -631,10 +633,11 @@ textarea::placeholder {
   gap: 10px;
 }
 
+/* Con el hueco de la línea (20 px) cae donde los valores de arriba (28 px). */
 .rotulo-tienda {
   color: var(--gris);
   letter-spacing: 0.08em;
-  width: 170px;
+  width: calc(var(--rotulo) + 8px);
 }
 
 .precio {
@@ -881,6 +884,22 @@ textarea::placeholder {
 }
 
 /* El completado, en verde eléctrico. */
+/* COMPLETADO: el comentario bajo la portada, como cita; si es largo, cuatro líneas. */
+.juego .cita {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  padding-left: 10px;
+  border-left: 2px solid var(--apagado);
+  font-size: 18px;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  color: var(--gris);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
 .juego .marca.completado {
   color: #39ff14;
 }

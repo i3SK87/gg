@@ -155,6 +155,7 @@ export function Estanteria({
                 </Portada>
                 <Rotulo texto={j.titulo} className="titulo" />
                 {j.nota !== null && <Puntos nota={j.nota} />}
+                {filtro === 'completado' && j.comentario.trim() && <span className="cita">«{j.comentario.trim()}»</span>}
                 {filtro === 'todo' && j.estado !== 'wishlist' && <span className={`marca ${j.estado}`}>{nombreEstado(j.estado)}</span>}
                 {j.salida && noHaSalido(j.salida) && <Rotulo texto={`FECHA: ${textoSalida(j.salida)}`} className="marca" />}
                 {j.estado === 'wishlist' && <MasBaratoCorto steam={precios[j.igdbId]} claves={claves[j.igdbId]} tiendas={tiendas[j.igdbId]} />}
