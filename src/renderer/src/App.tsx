@@ -149,8 +149,8 @@ export function App(): React.JSX.Element {
       marcarEnBusqueda(cambio.igdbId, cambio.apunte)
       void recargar()
     }
-    // Tras guardar, al inventario; tras cancelar, a donde se estaba.
-    setPantalla(cambio ? { v: 'estanteria' } : { v: ficha.vuelta })
+    // Siempre a donde se estaba: abierta desde el buscador, se vuelve a la búsqueda.
+    setPantalla({ v: ficha.vuelta })
   }
 
   return (
