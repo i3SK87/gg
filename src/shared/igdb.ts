@@ -54,9 +54,29 @@ export function consultaBusqueda(texto: string, limite = 200): string {
  * se llaman así; y con palabras sueltas («star wars racer») no encuentra nada.
  */
 export function consultaContiene(texto: string, limite = 200): string {
-  const palabras = limpiarBusqueda(texto).split(/\s+/).filter(Boolean).slice(0, 8)
-  const condiciones = palabras.map((p) => `(name ~ ${entreComillas(p)}* | name ~ *${entreComillas(' ' + p)}*)`)
+  const palabras = limpiarBusqueda(texto).split(/\s+/).filter((p) => comoSlug(p)).slice(0, 8)
+  // Cada palabra, en el título, en los nombres alternativos («Stalker: Clear Sky»
+  // para «S.T.A.L.K.E.R.: Clear Sky») o en el slug, que va sin tildes ni signos
+  // («pokemon» para «Pokémon»).
+  const condiciones = palabras.map((p) => {
+    const q = entreComillas(p)
+    const conEspacio = entreComillas(' ' + p)
+    const s = comoSlug(p)
+    return (
+      `(name ~ ${q}* | name ~ *${conEspacio}* | alternative_names.name ~ ${q}* | ` +
+      `alternative_names.name ~ *${conEspacio}* | slug ~ "${s}"* | slug ~ *"-${s}"*)`
+    )
+  })
   return `fields ${CAMPOS}; where ${[...condiciones, FILTRO_BUSQUEDA].join(' & ')}; limit ${limite};`
+}
+
+/** Una palabra como va en los slugs de IGDB: minúsculas, sin tildes ni signos. */
+function comoSlug(p: string): string {
+  return p
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
 }
 
 function limpiarBusqueda(texto: string): string {

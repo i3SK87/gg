@@ -10,8 +10,8 @@ export function notaValida(nota: unknown): nota is number {
 
 /** Los estados, en el orden en que salen en pantalla, con su nombre. */
 export const ESTADOS: { id: Estado; nombre: string }[] = [
-  { id: 'completado', nombre: 'COMPLETADO' },
   { id: 'pendiente', nombre: 'EN PROCESO' },
+  { id: 'completado', nombre: 'COMPLETADO' },
   { id: 'wishlist', nombre: 'WISHLIST' },
   { id: 'drop', nombre: 'DROP' }
 ]

@@ -178,8 +178,10 @@ async function principal(): Promise<void> {
     'consulta de búsqueda con comillas y barras escapadas'
   )
   cierto(
-    consultaContiene('star  racer').includes('where (name ~ "star"* | name ~ *" star"*) & (name ~ "racer"* | name ~ *" racer"*) & version_parent = null'),
-    'segunda consulta: cada palabra al principio de una palabra del título'
+    consultaContiene('Pokémon  -').includes(
+      'where (name ~ "Pokémon"* | name ~ *" Pokémon"* | alternative_names.name ~ "Pokémon"* | alternative_names.name ~ *" Pokémon"* | slug ~ "pokemon"* | slug ~ *"-pokemon"*) & version_parent = null'
+    ),
+    'segunda consulta: cada palabra en el título, los nombres alternativos o el slug; los signos sueltos no cuentan'
   )
   igual(
     juntarResultados([{ id: 1, name: 'A' }, { id: 2, name: 'B' }], [{ id: 2, name: 'B' }, { id: 3, name: 'C' }]).map((j) => j.id),

@@ -11,7 +11,7 @@ export function Desplegable<T extends string | number>({
   rotulo: string
   valor: T
   opciones: { id: T; nombre: string }[]
-  /** Si el botón se marca como elegido (cuando no está en «todos»). */
+  /** Si hay algo elegido: entonces el botón se marca y dice qué. Si no, solo el rótulo. */
   activo: boolean
   onElegir: (v: T) => void
 }): React.JSX.Element {
@@ -45,7 +45,7 @@ export function Desplegable<T extends string | number>({
         aria-current={activo ? 'true' : undefined}
         onClick={() => setAbierto((a) => !a)}
       >
-        {rotulo}: {actual}
+        {activo ? `${rotulo}: ${actual}` : rotulo}
       </button>
       {abierto && (
         <ul className="desplegable-lista" role="listbox" aria-label={rotulo}>

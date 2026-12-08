@@ -89,7 +89,7 @@ export function Estanteria({
                   valor={anioReal}
                   activo={anioReal !== 'todos'}
                   opciones={[
-                    { id: 'todos', nombre: 'TODOS' },
+                    { id: 'todos', nombre: 'TODAS' },
                     ...anios.map((a) => ({ id: a, nombre: a === 'tba' ? 'TBA' : String(a) }))
                   ]}
                   onElegir={onAnio}
