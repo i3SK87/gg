@@ -9,8 +9,7 @@ de 1 a 5 y un comentario. Los datos (año, estudio, sistemas, portada) vienen de
 - **Precios de la wishlist.** El de Steam España, leído de su tienda, y el más
   bajo de las tiendas de claves según [GG.deals](https://gg.deals), solo con
   claves que se activan en España (EU y GLOBAL). GG.deals pide una clave de su
-  API, gratis, que se guarda cifrada como la de Twitch. Para Instant Gaming, un
-  botón abre su búsqueda con el título.
+  API, gratis, que se guarda cifrada como la de Twitch.
 - **Búsqueda.** Solo juegos oficiales (con distribuidora y con votos o
   expectación en IGDB), sin DLC, expansiones ni mods, del más nuevo al más viejo.
 - **Juegos sin salir.** Muestran su fecha (la primera en PC o Switch 2) y solo

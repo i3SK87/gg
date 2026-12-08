@@ -64,9 +64,7 @@ const api = {
   },
   abrirEnlace: (url: string) => llamar<void>('enlace:abrir', url),
   abrirSteam: (steamId: number) => llamar<void>('enlace:steam', steamId),
-  abrirGgDeals: (url: string) => llamar<void>('enlace:ggdeals', url),
-  /** Abre la búsqueda de Instant Gaming con ese título. */
-  abrirInstant: (titulo: string) => llamar<void>('enlace:instant', titulo)
+  abrirGgDeals: (url: string) => llamar<void>('enlace:ggdeals', url)
 }
 
 export type ApiGG = typeof api

@@ -232,12 +232,6 @@ export function Ficha({
                     </>
                   )}
                 </div>
-                <div className="linea">
-                  <span className="rotulo-tienda">INSTANT GAMING</span>
-                  <button type="button" className="boton aparte" onClick={() => abrir(() => window.gg.abrirInstant(datos.titulo))}>
-                    BUSCAR EN INSTANT GAMING
-                  </button>
-                </div>
               </div>
             )}
 

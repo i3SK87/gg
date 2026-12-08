@@ -208,12 +208,5 @@ export function registrarIpc(estanteria: Estanteria, cifrador: Cifrador): Client
     if (!/^https:\/\/gg\.deals\/[a-z0-9/_-]+$/i.test(u)) throw new Error('ENLACE NO PERMITIDO.')
     await shell.openExternal(u)
   })
-  // Instant Gaming no deja leer su búsqueda desde fuera: se abre con el título.
-  atender('enlace:instant', async (titulo: string) => {
-    const q = texto(titulo, 200).trim()
-    if (!q) throw new Error('ENLACE NO PERMITIDO.')
-    await shell.openExternal(`https://www.instant-gaming.com/es/busquedas/?q=${encodeURIComponent(q)}`)
-  })
-
   return igdb
 }
