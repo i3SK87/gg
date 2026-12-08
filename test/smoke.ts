@@ -22,7 +22,7 @@ import {
 import { contarJuegos, dinero, filtrar, hoy, textoJugado, noHaSalido, porFechaDeSalida, notaPermitida, notaValida, ordenar, textoSalida, urlPortada } from '../src/shared/juegos'
 import { esBajada, siguienteVisto, textoRebaja } from '../src/shared/rebajas'
 import { cambiosPendientes, eventosDeseados, idDeEvento } from '../src/shared/calendario'
-import { consultaBusqueda, consultaPorId, consultaSteam, interpretar, salidaDe, steamIdDe } from '../src/shared/igdb'
+import { consultaBusqueda, consultaContiene, consultaPorId, juntarResultados, consultaSteam, interpretar, salidaDe, steamIdDe } from '../src/shared/igdb'
 import { DatabaseSync } from 'node:sqlite'
 import { PreciosSteam, leerPrecio } from '../src/main/steam'
 import { PreciosClaves, leerPrecioClaves, urlEspana } from '../src/main/ggdeals'
@@ -159,8 +159,17 @@ async function principal(): Promise<void> {
   // ── IGDB sin red ───────────────────────────────────────
   igual(
     consultaBusqueda('Hollow "Knight" \\ x\n'),
-    'search "Hollow \\"Knight\\" \\\\ x"; fields name,first_release_date,cover.image_id,platforms.name,platforms.abbreviation,involved_companies.developer,involved_companies.company.name,release_dates.date,release_dates.date_format,release_dates.platform.name; where version_parent = null & game_type = (0,8,9,10,11) & involved_companies.publisher = true & (total_rating_count > 0 | hypes > 0); limit 30;',
+    'search "Hollow \\"Knight\\" \\\\ x"; fields name,first_release_date,cover.image_id,platforms.name,platforms.abbreviation,involved_companies.developer,involved_companies.company.name,release_dates.date,release_dates.date_format,release_dates.platform.name; where version_parent = null & game_type = (0,8,9,10,11) & involved_companies.publisher = true & (total_rating_count > 0 | hypes > 0) & game_status != (6,7); limit 200;',
     'consulta de búsqueda con comillas y barras escapadas'
+  )
+  cierto(
+    consultaContiene('star  racer').includes('where (name ~ "star"* | name ~ *" star"*) & (name ~ "racer"* | name ~ *" racer"*) & version_parent = null'),
+    'segunda consulta: cada palabra al principio de una palabra del título'
+  )
+  igual(
+    juntarResultados([{ id: 1, name: 'A' }, { id: 2, name: 'B' }], [{ id: 2, name: 'B' }, { id: 3, name: 'C' }]).map((j) => j.id),
+    [1, 2, 3],
+    'las dos consultas juntas, sin repetir'
   )
   cierto(consultaPorId([5, 7]).endsWith('where id = (5,7); limit 2;'), 'consulta por id')
 
@@ -271,14 +280,14 @@ async function principal(): Promise<void> {
   igual(
     masBarato(
       { tipo: 'precio', steamId: 1, moneda: 'EUR', final: 2499, inicial: 2499, descuento: 0 },
-      { tipo: 'precio', actual: 1800, oficial: 1999, moneda: 'EUR', url: 'u' },
+      { tipo: 'precio', actual: 1800, moneda: 'EUR', url: 'u' },
       [{ tienda: 'gog', final: 1249, inicial: 2499, moneda: 'EUR', url: 'u' }]
     ),
     { rotulo: 'GOG', final: 1249, inicial: 2499, moneda: 'EUR' },
     'la más barata de todas'
   )
   igual(
-    [masBarato(undefined, { tipo: 'precio', actual: 900, oficial: null, moneda: 'EUR', url: 'u' }, []), masBarato({ tipo: 'no-esta' }, undefined, [])],
+    [masBarato(undefined, { tipo: 'precio', actual: 900, moneda: 'EUR', url: 'u' }, []), masBarato({ tipo: 'no-esta' }, undefined, [])],
     [{ rotulo: 'GG.DEALS', final: 900, inicial: 900, moneda: 'EUR' }, null],
     'la más barata: claves, o ninguna'
   )
@@ -490,13 +499,13 @@ async function principal(): Promise<void> {
     'enlace de GG.deals en su versión de España'
   )
   igual(
-    leerPrecioClaves({ url: 'https://gg.deals/game/hades/', prices: { currentKeyshops: '8.62', currentRetail: '24.99', currency: 'EUR' } }),
-    { tipo: 'precio', actual: 862, oficial: 2499, moneda: 'EUR', url: 'https://gg.deals/es/game/hades/' },
-    'precio de claves y el oficial más bajo'
+    leerPrecioClaves({ url: 'https://gg.deals/game/hades/', prices: { currentKeyshops: '8.62', currency: 'EUR' } }),
+    { tipo: 'precio', actual: 862, moneda: 'EUR', url: 'https://gg.deals/es/game/hades/' },
+    'precio de claves'
   )
   igual(
     leerPrecioClaves({ url: 'https://gg.deals/game/x/', prices: { currentKeyshops: null, currency: 'EUR' } }),
-    { tipo: 'sin-ofertas', oficial: null, moneda: 'EUR', url: 'https://gg.deals/es/game/x/' },
+    { tipo: 'sin-ofertas', url: 'https://gg.deals/es/game/x/' },
     'sin ofertas de claves'
   )
   igual([leerPrecioClaves(null), leerPrecioClaves({ url: 'https://malo.com/' })], [{ tipo: 'no-esta' }, { tipo: 'no-esta' }], 'GG.deals no lo tiene')
@@ -581,6 +590,8 @@ async function principal(): Promise<void> {
   await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'completado', nota: null, comentario: '' }), 'NECESITA NOTA', 'completado sin nota, rechazado')
   await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'wishlist', nota: 3, comentario: '' }), 'SOLO SE VALORAN', 'wishlist con nota, rechazado')
   await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'drop', nota: 2, comentario: '' }), 'SOLO SE VALORAN', 'drop con nota, rechazado')
+  igual(e.apuntar({ datos: datos(12, 'Deseado'), estado: 'wishlist', nota: null, comentario: 'por qué' }).comentario, '', 'en la wishlist no se guarda comentario')
+  e.quitar(12)
   await falla(() => e.apuntar({ datos: datos(11, 'X'), estado: 'roto' as never, nota: null, comentario: '' }), 'ESTADO', 'estado raro, rechazado')
   await falla(() => e.apuntar({ datos: datos(0, 'X'), estado: 'completado', nota: 3, comentario: '' }), 'id de IGDB', 'id 0, rechazado')
 
@@ -715,23 +726,26 @@ async function principal(): Promise<void> {
     const { pedir, llamadas } = fetchFalso([
       json({ access_token: 'T1', expires_in: 5000000 }),
       json([juegoIgdb]),
-      json([juegoIgdb])
+      json([juegoIgdb]),
+      json([juegoIgdb]),
+      json([])
     ])
     const c = new ClienteIgdb(() => cred, pedir)
-    igual((await c.buscar('celeste')).map((j) => [j.titulo, j.anio]), [['Celeste', 2018]], 'buscar')
+    igual((await c.buscar('celeste')).map((j) => [j.titulo, j.anio]), [['Celeste', 2018]], 'buscar: las dos consultas, sin repetir')
     await c.buscar('celeste')
-    igual(llamadas.length, 3, 'el token se reutiliza: un token para dos búsquedas')
+    igual(llamadas.length, 5, 'el token se reutiliza: un token para dos búsquedas de dos consultas')
     const cab = llamadas[1].init?.headers as Record<string, string>
     igual([cab['Client-ID'], cab.Authorization], ['id1', 'Bearer T1'], 'cabeceras de IGDB')
     igual(await c.buscar('   '), [], 'buscar nada no llama a nadie')
-    igual(llamadas.length, 3, 'ni una llamada más')
+    igual(llamadas.length, 5, 'ni una llamada más')
   }
   {
     const { pedir, llamadas } = fetchFalso([
       json({ access_token: 'T1', expires_in: 5000000 }),
       json({ message: 'no' }, 401),
       json({ access_token: 'T2', expires_in: 5000000 }),
-      json([juegoIgdb])
+      json([juegoIgdb]),
+      json([])
     ])
     const c = new ClienteIgdb(() => cred, pedir)
     igual((await c.buscar('celeste')).length, 1, 'un 401 pide token nuevo y reintenta')

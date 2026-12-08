@@ -8,9 +8,8 @@ de 1 a 5 y un comentario. Los datos (año, estudio, sistemas, portada) vienen de
   Solo se valoran los completados. El inventario se filtra por estado.
 - **Precios de la wishlist.** En la ficha, los de España en Steam, GOG,
   Microsoft Store (versión de PC) y la eShop de Nintendo; y, según
-  [GG.deals](https://gg.deals), la tienda oficial más barata (Epic incluida) y
-  la tienda de claves más barata, solo con claves que se activan en España (EU
-  y GLOBAL). En el inventario, solo el más barato de todos. GG.deals pide una
+  [GG.deals](https://gg.deals), la tienda de claves más barata, solo con claves
+  que se activan en España (EU y GLOBAL). En el inventario, solo el más barato de todos. GG.deals pide una
   clave de su API, gratis, que se guarda cifrada como la de Twitch.
 - **Búsqueda.** Solo juegos oficiales (con distribuidora y con votos o
   expectación en IGDB), sin DLC, expansiones ni mods, del más nuevo al más viejo.

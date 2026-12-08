@@ -885,14 +885,14 @@ textarea::placeholder {
   color: #39ff14;
 }
 
-/* Wishlist: corazón rosa eléctrico arriba a la derecha de la portada. */
+/* Wishlist: corazón pequeño, rojo rosado, arriba a la derecha de la portada. */
 .portada .corazon {
   position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 28px;
-  height: 24px;
-  fill: #ff2bd6;
-  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 6px rgba(255, 43, 214, 0.7));
+  top: 8px;
+  right: 8px;
+  width: 14px;
+  height: 12px;
+  fill: #ff2d55;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 3px rgba(255, 45, 85, 0.6));
   pointer-events: none;
 }

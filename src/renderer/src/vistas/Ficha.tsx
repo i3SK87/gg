@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { dinero, ESTADOS, NOTA_MAX, noHaSalido, notaPedida, notaPermitida, textoJugado, textoSalida } from '@shared/juegos'
+import { ESTADOS, NOTA_MAX, noHaSalido, notaPedida, notaPermitida, textoJugado, textoSalida } from '@shared/juegos'
 import type { Apunte, Estado, EstadoCuentaSteam, EstadoGgDeals, HorasJugadas, PrecioClaves, PrecioSteam, PrecioTienda } from '@shared/tipos'
 import { NOMBRE_TIENDA } from '@shared/tiendas'
 import type { FichaAbierta } from '../App'
@@ -139,7 +139,7 @@ export function Ficha({
     setOcupado(true)
     setError(null)
     try {
-      await window.gg.juegos.apuntar({ datos, estado, nota: notaFinal, comentario })
+      await window.gg.juegos.apuntar({ datos, estado, nota: notaFinal, comentario: estado === 'wishlist' ? '' : comentario })
       onCerrar({ igdbId: datos.igdbId, apunte: { estado, nota: notaFinal } })
     } catch (e) {
       setError((e as Error).message)
@@ -296,13 +296,6 @@ export function Ficha({
                     </button>
                   </div>
                 ))}
-                {/* La tienda oficial más barata según GG.deals: incluye Epic, que no tiene API. */}
-                {claves && claves.tipo !== 'no-esta' && claves.oficial !== null && (
-                  <div className="linea">
-                    <span className="rotulo-tienda">OFICIAL</span>
-                    <span className="precio hud">{dinero(claves.oficial, claves.moneda)}</span>
-                  </div>
-                )}
                 <div className="linea">
                   <span className="rotulo-tienda">GG.DEALS</span>
                   {ggdeals?.configurado ? (
@@ -326,15 +319,12 @@ export function Ficha({
               </div>
             )}
 
-            <label className="comentario">
-              <span className="rotulo">COMENTARIO</span>
-              <textarea
-                rows={3}
-                value={comentario}
-                placeholder={estado === 'wishlist' ? 'POR QUÉ LO QUIERES JUGAR_' : 'QUÉ TE HA PARECIDO_'}
-                onChange={(e) => setComentario(e.target.value)}
-              />
-            </label>
+            {estado !== 'wishlist' && (
+              <label className="comentario">
+                <span className="rotulo">COMENTARIO</span>
+                <textarea rows={3} value={comentario} placeholder="QUÉ TE HA PARECIDO_" onChange={(e) => setComentario(e.target.value)} />
+              </label>
+            )}
 
             {error && (
               <p className="aviso" role="alert">

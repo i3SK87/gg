@@ -3,8 +3,7 @@ import type { PrecioClaves, PrecioSteam, PrecioTienda, TiendaOficial } from './t
 /**
  * Precios en las tiendas oficiales de PC y Switch: GOG, Microsoft Store y la
  * eShop de Nintendo. Aquí solo se lee lo que contestan; pedirlo va en
- * `src/main/tiendas.ts`. Epic no tiene API pública: entra en el mínimo oficial
- * de GG.deals.
+ * `src/main/tiendas.ts`. Epic no tiene API pública.
  */
 
 export const NOMBRE_TIENDA: Record<TiendaOficial, string> = {
@@ -188,7 +187,6 @@ export function masBarato(
   const opciones: { rotulo: string; final: number; inicial: number; moneda: string }[] = []
   if (steam?.tipo === 'precio' && steam.final > 0) opciones.push({ rotulo: 'STEAM', final: steam.final, inicial: steam.inicial, moneda: steam.moneda })
   for (const t of tiendas ?? []) opciones.push({ rotulo: NOMBRE_TIENDA[t.tienda], final: t.final, inicial: t.inicial, moneda: t.moneda })
-  if (claves && claves.tipo !== 'no-esta' && claves.oficial !== null) opciones.push({ rotulo: 'OFICIAL', final: claves.oficial, inicial: claves.oficial, moneda: claves.moneda })
   if (claves?.tipo === 'precio') opciones.push({ rotulo: 'GG.DEALS', final: claves.actual, inicial: claves.actual, moneda: claves.moneda })
   // En empate gana la primera: las tiendas oficiales antes que las de claves.
   return opciones.reduce<(typeof opciones)[number] | null>((a, b) => (a === null || b.final < a.final ? b : a), null)

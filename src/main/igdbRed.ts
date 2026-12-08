@@ -1,5 +1,5 @@
 import { type DondeSeVende, type TiendasIgdb, consultaTiendas, dondeSeVende } from '@shared/tiendas'
-import { consultaBusqueda, consultaPorId, consultaSteam, interpretar, steamIdDe, type EnlacesIgdb, type JuegoIgdb } from '@shared/igdb'
+import { consultaBusqueda, consultaContiene, consultaPorId, juntarResultados, consultaSteam, interpretar, steamIdDe, type EnlacesIgdb, type JuegoIgdb } from '@shared/igdb'
 import { porFechaDeSalida } from '@shared/juegos'
 import type { DatosJuego } from '@shared/tipos'
 
@@ -92,8 +92,9 @@ export class ClienteIgdb {
 
   async buscar(texto: string): Promise<DatosJuego[]> {
     if (!texto.trim()) return []
-    const juegos = await this.consultar(consultaBusqueda(texto))
-    return porFechaDeSalida(juegos.map(interpretar))
+    const buscados = await this.consultar(consultaBusqueda(texto))
+    const contienen = await this.consultar(consultaContiene(texto))
+    return porFechaDeSalida(juntarResultados(buscados, contienen).map(interpretar))
   }
 
   /** Los datos al día de unos juegos concretos (para ver si se ha movido la fecha de salida). */

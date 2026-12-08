@@ -263,7 +263,8 @@ export class Estanteria {
         datos.salida ? JSON.stringify(datos.salida) : null,
         estado,
         nota,
-        entrada.comentario.trim(),
+        // En la wishlist no se comenta.
+        estado === 'wishlist' ? '' : entrada.comentario.trim(),
         iso,
         iso
       )

@@ -41,9 +41,35 @@ function entreComillas(texto: string): string {
  * (ediciones «GOTY», remasterizaciones marcadas como versión), para que no
  * salga el mismo juego cinco veces.
  */
-export function consultaBusqueda(texto: string, limite = 30): string {
-  const limpio = texto.replace(/[\r\n]+/g, ' ').trim()
-  return `search ${entreComillas(limpio)}; fields ${CAMPOS}; where version_parent = null & game_type = (${TIPOS_JUEGO}) & ${OFICIAL}; limit ${limite};`
+export function consultaBusqueda(texto: string, limite = 200): string {
+  return `search ${entreComillas(limpiarBusqueda(texto))}; fields ${CAMPOS}; where ${FILTRO_BUSQUEDA}; limit ${limite};`
+}
+
+/**
+ * La segunda consulta de cada búsqueda: los títulos que tienen todas las
+ * palabras, en cualquier orden, cada una al principio de una palabra («hades»
+ * no saca «Dark Shades»). La búsqueda de IGDB ordena por su relevancia y, en
+ * las sagas largas («star wars» tiene más de cien), deja fuera juegos que sí
+ * se llaman así; y con palabras sueltas («star wars racer») no encuentra nada.
+ */
+export function consultaContiene(texto: string, limite = 200): string {
+  const palabras = limpiarBusqueda(texto).split(/\s+/).filter(Boolean).slice(0, 8)
+  const condiciones = palabras.map((p) => `(name ~ ${entreComillas(p)}* | name ~ *${entreComillas(' ' + p)}*)`)
+  return `fields ${CAMPOS}; where ${[...condiciones, FILTRO_BUSQUEDA].join(' & ')}; limit ${limite};`
+}
+
+function limpiarBusqueda(texto: string): string {
+  return texto.replace(/[\r\n]+/g, ' ').trim()
+}
+
+/** Fuera también los cancelados (6) y los rumores (7). */
+const FILTRO_BUSQUEDA = `version_parent = null & game_type = (${TIPOS_JUEGO}) & ${OFICIAL} & game_status != (6,7)`
+
+/** Junta los resultados de las dos consultas, sin repetir juegos. */
+export function juntarResultados(...listas: JuegoIgdb[][]): JuegoIgdb[] {
+  const vistos = new Map<number, JuegoIgdb>()
+  for (const lista of listas) for (const j of lista) if (j && typeof j.id === 'number' && !vistos.has(j.id)) vistos.set(j.id, j)
+  return [...vistos.values()]
 }
 
 /** La consulta de un juego concreto, para refrescar sus datos. */
