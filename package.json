@@ -1,7 +1,7 @@
 {
   "name": "gg",
   "productName": "GG",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Diario de juegos: lo que has jugado y qué te ha parecido",
   "author": "okli2",
   "private": true,

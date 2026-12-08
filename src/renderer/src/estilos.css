@@ -652,6 +652,11 @@ textarea::placeholder {
   max-width: 62ch;
 }
 
+/* Sin esto, el gris de los párrafos de arriba pisa el rojo del aviso. */
+.conectar .aviso {
+  color: #ff8a98;
+}
+
 .pasos {
   margin: 0 0 40px;
   padding: 0;
